@@ -18,9 +18,9 @@ Both connect to a single PostgreSQL database (`public.asset_accounting_records`)
 ## 2. Implemented Security Controls
 
 ### Database & Tool Safety
-- **Read-only by construction**: Every query runs inside a `READ ONLY` transaction (`postgresql_readonly=True` in `asset_accounting_mcp/db/client.py`; `SET TRANSACTION READ ONLY` in `database.py`), with per-transaction `statement_timeout` (`SET LOCAL statement_timeout`).
-- **Least-privilege DB role**: `supabase_readonly_role.sql` defines `asset_mcp_reader` with `SELECT`-only privileges on `public.asset_accounting_records` and `default_transaction_read_only = on`.
-- **SQL injection prevention**: All user inputs are passed as bound parameters. Dynamic SQL identifiers (`ORDER BY`, `GROUP BY`, column lists) are selected exclusively from hardcoded allowlists and verified by `asset_accounting_mcp/db/guard.py`. `ILIKE` wildcards (`\`, `%`, `_`) are escaped via `escape_like()`.
+- **Read-only by construction**: Every query runs inside a `READ ONLY` transaction (`postgresql_readonly=True` in `src/asset_accounting_mcp/services/client.py`; `SET TRANSACTION READ ONLY` in `database.py`), with per-transaction `statement_timeout` (`SET LOCAL statement_timeout`).
+- **Least-privilege DB role**: `scripts/supabase_readonly_role.sql` defines `asset_mcp_reader` with `SELECT`-only privileges on `public.asset_accounting_records` and `default_transaction_read_only = on`.
+- **SQL injection prevention**: All user inputs are passed as bound parameters. Dynamic SQL identifiers (`ORDER BY`, `GROUP BY`, column lists) are selected exclusively from hardcoded allowlists and verified by `src/asset_accounting_mcp/services/guard.py`. `ILIKE` wildcards (`\`, `%`, `_`) are escaped via `escape_like()`.
 - **Strict input schemas**: All tools in `asset_accounting_mcp` reject unknown arguments (`additionalProperties: false` via `forbid_unknown_arguments`) and enforce bounded `limit`, `offset`, and string lengths.
 - **Tool annotations**: Every tool sets `read_only_hint=True`, `destructive_hint=False`, `idempotent_hint=True`, `open_world_hint=False`.
 - **Output & prompt-injection hygiene**: Database text fields and reflected `cost_center` hints are sanitized via `sanitize_text()` to strip ASCII control characters and Unicode bidirectional override characters.
@@ -38,12 +38,12 @@ Both connect to a single PostgreSQL database (`public.asset_accounting_records`)
 - **Security headers**: Responses include `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
 
 ### Secrets & Logging
-- **Stderr-only redacted logging**: `asset_accounting_mcp/logging_config.py` writes only to `stderr` (never `stdout`) and redacts URL passwords, Bearer tokens, key-value secrets, and registered `DATABASE_URL` passwords from all log messages and tracebacks.
+- **Stderr-only redacted logging**: `src/asset_accounting_mcp/utils/logging_config.py` writes only to `stderr` (never `stdout`) and redacts URL passwords, Bearer tokens, key-value secrets, and registered `DATABASE_URL` passwords from all log messages and tracebacks.
 - **No secrets in git**: `.env` is gitignored and has never been committed to git history.
 
 ## 3. Operational Checklist
 
-1. **Use the read-only DB role**: Run `supabase_readonly_role.sql` in Supabase and configure `DATABASE_URL` with `asset_mcp_reader` (never the `postgres` owner role).
+1. **Use the read-only DB role**: Run `scripts/supabase_readonly_role.sql` in Supabase and configure `DATABASE_URL` with `asset_mcp_reader` (never the `postgres` owner role).
 2. **Verify TLS to PostgreSQL**: Prefer `DB_SSL_MODE=verify-full` (or `verify-ca`) when the CA bundle is available; `require` encrypts transport without verifying the server certificate.
 3. **Protect local `.env`**: Restrict permissions (`chmod 600 .env`).
 4. **Rotate compromised secrets immediately**: If any `DATABASE_URL` password or `MCP_AUTH_TOKEN` is ever exposed, rotate it in Supabase / Render immediately.

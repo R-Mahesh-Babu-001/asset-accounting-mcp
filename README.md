@@ -28,7 +28,7 @@ pip install -e .
 ### 2. Provision the read-only PostgreSQL role
 
 1. Open Supabase Dashboard → SQL Editor → New query.
-2. Replace `REPLACE_WITH_A_LONG_RANDOM_PASSWORD` in [supabase_readonly_role.sql](supabase_readonly_role.sql) and run it once as `postgres`.
+2. Replace `REPLACE_WITH_A_LONG_RANDOM_PASSWORD` in [scripts/supabase_readonly_role.sql](scripts/supabase_readonly_role.sql) and run it once as `postgres`.
 3. Confirm `can_select=true`, all write privileges are `false`, and `visible_asset_rows=996`.
 
 ### 3. Configure `.env`
