@@ -8,37 +8,34 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from ..db.repository import AssetRepository
 from ..errors import AppError
 from ..models import NBV_AS_OF, AssetStatus, GroupBy, GroupSort, PortfolioSummary
+from .common import MAX_OFFSET, READ_ONLY, forbid_unknown_arguments
 
-READ_ONLY = ToolAnnotations(
-    read_only_hint=True,
-    destructive_hint=False,
-    idempotent_hint=True,
-    open_world_hint=False,
-)
+NAME = "assetacct_get_portfolio_summary"
 
 DESCRIPTION = f"""Summarize the fixed-asset register: how many asset records there are and their total \
-historical cost, salvage value and net book value (NBV), for everything or for a filtered slice, \
-optionally broken down by lifecycle status or by cost center.
+historical cost, salvage value and net book value (NBV), for the whole register or one slice, optionally \
+broken down by lifecycle status or by cost center.
 
-Use this first to see the shape of the data. Call it with group_by='cost_center' to discover the valid \
-cost_center values you can pass as a filter here or to other tools.
+Use when: you need totals, counts or a breakdown ("how many assets are Retired?", "net book value by cost \
+center"), or you need the list of valid cost_center values to use as a filter (call with group_by='cost_center').
+Do not use for: listing or looking up individual assets; this tool returns aggregates only.
 
-Notes: money values are exact decimal strings (the data has no currency column). NBV is as of {NBV_AS_OF}. \
-A sum over zero matching records is null, not 0. Lifecycle status is 'Capitalized' or 'Retired'. \
-Grouped results are paginated; pass offset = offset + count to get the next page while has_more is true."""
+Notes: money values are exact decimal strings and the data has no currency column. NBV is as of {NBV_AS_OF}. \
+A sum over zero matching records is null, not 0. Lifecycle status is 'Capitalized' or 'Retired'. An unknown \
+cost_center is not an error: you get zero totals and a hint listing the valid cost centers. Breakdown rows are \
+paginated: while pagination.has_more is true, call again with offset = offset + count."""
 
 
 def register(server: MCPServer, repo: AssetRepository, *, max_results: int) -> None:
     default_limit = min(100, max_results)
 
     @server.tool(
-        name="get_portfolio_summary",
+        name=NAME,
         title="Get Portfolio Summary",
         description=DESCRIPTION,
         annotations=READ_ONLY,
@@ -67,7 +64,7 @@ def register(server: MCPServer, repo: AssetRepository, *, max_results: int) -> N
         ] = default_limit,
         offset: Annotated[
             int,
-            Field(ge=0, description="Zero-based offset of the first breakdown row to return."),
+            Field(ge=0, le=MAX_OFFSET, description="Zero-based offset of the first breakdown row to return."),
         ] = 0,
     ) -> PortfolioSummary:
         try:
@@ -82,3 +79,5 @@ def register(server: MCPServer, repo: AssetRepository, *, max_results: int) -> N
         except AppError as exc:
             # The SDK shows the model only a ToolError's message; anything else becomes a generic failure.
             raise ToolError(exc.user_message) from exc
+
+    forbid_unknown_arguments(server, NAME)

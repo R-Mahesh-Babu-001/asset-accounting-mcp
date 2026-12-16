@@ -14,6 +14,8 @@ import unittest
 
 from mcp import Client, StdioServerParameters
 
+from asset_accounting_mcp.tools import portfolio
+
 PASSWORD = "T3stPassw0rdZ"
 ENV = {
     "ASSET_MCP_ENV_FILE": "",  # never read the developer's real .env
@@ -37,7 +39,7 @@ class TestListTools(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(client.protocol_version, "2026-07-28")
             self.assertEqual(client.server_info.name, "asset-accounting-mcp")
             result = await client.list_tools()
-        self.assertEqual([t.name for t in result.tools], ["get_portfolio_summary"])
+        self.assertEqual([t.name for t in result.tools], [portfolio.NAME])
         tool = result.tools[0]
         self.assertEqual(tool.title, "Get Portfolio Summary")
         self.assertIn("group_by='cost_center'", tool.description)
@@ -59,7 +61,7 @@ class TestCallTool(unittest.IsolatedAsyncioTestCase):
     async def test_database_down_is_a_clean_actionable_tool_error_without_leaks(self):
         started = time.monotonic()
         async with Client(params()) as client:
-            result = await client.call_tool("get_portfolio_summary", {})
+            result = await client.call_tool(portfolio.NAME, {})
         elapsed = time.monotonic() - started
         self.assertTrue(result.is_error)
         text = result.content[0].text
@@ -74,9 +76,17 @@ class TestCallTool(unittest.IsolatedAsyncioTestCase):
             for args, field in (({"group_by": "bogus"}, "group_by"), ({"limit": 0}, "limit"),
                                 ({"limit": 101}, "limit"), ({"offset": -1}, "offset"), ({"status": "Lost"}, "status")):
                 with self.subTest(args=args):
-                    result = await client.call_tool("get_portfolio_summary", args)
+                    result = await client.call_tool(portfolio.NAME, args)
                     self.assertTrue(result.is_error)
                     self.assertIn(field, result.content[0].text)
+                    # real entry point: the pydantic documentation-URL line is suppressed (set in the package __init__)
+                    self.assertNotIn("errors.pydantic.dev", result.content[0].text)
+
+    async def test_misspelled_argument_is_rejected_not_ignored(self):
+        async with Client(params()) as client:
+            result = await client.call_tool(portfolio.NAME, {"costcenter": "CC-1"})
+        self.assertTrue(result.is_error)
+        self.assertIn("costcenter", result.content[0].text)
 
     async def test_unknown_tool_is_an_error(self):
         async with Client(params()) as client:
@@ -107,7 +117,7 @@ class TestRawWire(unittest.TestCase):
             msg = json.loads(line)  # raises if anything non-JSON was written to stdout
             self.assertEqual(msg["jsonrpc"], "2.0")
         reply = next(json.loads(l) for l in lines if json.loads(l).get("id") == 1)
-        self.assertEqual(reply["result"]["tools"][0]["name"], "get_portfolio_summary")
+        self.assertEqual(reply["result"]["tools"][0]["name"], portfolio.NAME)
         self.assertEqual(reply["result"]["resultType"], "complete")
         self.assertIn("starting asset-accounting-mcp", err)
         self.assertNotIn(PASSWORD, out + err)

@@ -90,3 +90,13 @@ class Sleeps:
 
     async def __call__(self, delay: float) -> None:
         self.delays.append(delay)
+
+
+def make_server(script=lambda sql, params: [], **settings_overrides):
+    """An in-process MCPServer wired to a fake engine. Returns (server, engine). Test use only."""
+    from asset_accounting_mcp.db.client import ReadOnlyDatabase
+    from asset_accounting_mcp.server import build_server
+
+    settings = make_settings(**settings_overrides)
+    engine = FakeEngine(script)
+    return build_server(settings, ReadOnlyDatabase(engine, settings)), engine

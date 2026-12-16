@@ -14,6 +14,8 @@ import sys
 
 from mcp import Client, StdioServerParameters
 
+from asset_accounting_mcp.tools import portfolio
+
 
 def show(title: str, value: object) -> None:
     print(f"\n===== {title} =====")
@@ -42,7 +44,7 @@ async def main() -> int:
             ("call get_portfolio_summary cost_center=NO-SUCH-CC (empty result + hint)", {"cost_center": "NO-SUCH-CC"}),
             ("call get_portfolio_summary group_by=bogus (invalid input)", {"group_by": "bogus"}),
         ]:
-            result = await client.call_tool("get_portfolio_summary", args)
+            result = await client.call_tool(portfolio.NAME, args)
             show(label, result.model_dump(mode="json", by_alias=True, exclude_none=True))
     return 0
 
