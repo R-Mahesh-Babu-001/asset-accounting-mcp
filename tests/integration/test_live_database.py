@@ -182,5 +182,31 @@ class TestLive(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(c_bytes, 0.5 * d_bytes)
 
 
+    # ---- get_asset -------------------------------------------------------------------------------------
+
+    async def test_get_asset_by_id_and_by_excel_row_return_the_same_full_record(self):
+        sample = (await self.search(limit=1, response_format="detailed")).items[0]
+        by_id = await self.repo.get_asset(id=sample.id, excel_row=None)
+        by_row = await self.repo.get_asset(id=None, excel_row=sample.source_excel_row)
+        self.assertTrue(by_id.found and by_row.found)
+        self.assertEqual(by_id.asset, sample, "get_asset equals the search tool's detailed row")
+        self.assertEqual(by_id.asset, by_row.asset)
+        self.assertEqual(set(by_id.asset.model_dump()), set(DETAILED_COLUMNS))
+
+    async def test_get_asset_every_search_result_can_be_fetched_by_its_identifiers(self):
+        for item in (await self.search(sort_by="net_book_value", limit=3)).items:
+            got = await self.repo.get_asset(id=item.id, excel_row=None)
+            self.assertEqual(got.asset.id, item.id)
+            self.assertEqual(got.asset.nbv_on_2023_01_31, item.nbv_on_2023_01_31)
+
+    async def test_get_asset_unknown_identifiers_including_extremes_are_not_errors(self):
+        for kwargs in ({"id": 9_223_372_036_854_775_807, "excel_row": None}, {"id": None, "excel_row": 2_147_483_647},
+                       {"id": 1_000_000, "excel_row": None}):
+            with self.subTest(kwargs=kwargs):
+                out = await self.repo.get_asset(**kwargs)
+                self.assertEqual((out.found, out.asset), (False, None))
+                self.assertIn("assetacct_search_assets", out.hint)
+
+
 if __name__ == "__main__":
     unittest.main()

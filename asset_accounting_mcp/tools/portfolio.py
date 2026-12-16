@@ -23,7 +23,8 @@ broken down by lifecycle status or by cost center.
 
 Use when: you need totals, counts or a breakdown ("how many assets are Retired?", "net book value by cost \
 center"), or you need the list of valid cost_center values to use as a filter (call with group_by='cost_center').
-Do not use for: listing or looking up individual assets; this tool returns aggregates only.
+Do not use for: listing or finding individual assets (use assetacct_search_assets) or reading one asset's \
+full record (use assetacct_get_asset); this tool returns aggregates only.
 
 Notes: money values are exact decimal strings and the data has no currency column. NBV is as of {NBV_AS_OF}. \
 A sum over zero matching records is null, not 0. Lifecycle status is 'Capitalized' or 'Retired'. An unknown \

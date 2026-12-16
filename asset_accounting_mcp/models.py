@@ -66,7 +66,7 @@ ResponseFormat = Literal["concise", "detailed"]
 class _AssetBase(_Out):
     """The columns present in every response format. Money columns are exact decimal strings (no currency)."""
 
-    id: int = Field(description="Database primary key. Pass it to the get-asset tool.")
+    id: int = Field(description="Database primary key. Pass it as `id` to assetacct_get_asset.")
     source_excel_row: int = Field(description="Row number in the original spreadsheet. Unique per record.")
     asset: str | None = Field(description="Asset number.")
     fixed_asset: str | None = Field(description="Fixed-asset code.")

@@ -23,7 +23,8 @@ metric to get a top-N. Returns one page of matching records plus paging details.
 Use when: you need to locate or list specific assets ("assets in cost center X", "the 5 highest by net book \
 value", "records mentioning pump", "Retired assets"), or look one up by fixed_asset code or material number.
 Do not use for: totals, counts or breakdowns across many records (use assetacct_get_portfolio_summary; it is \
-exact and far cheaper than paging through records).
+exact and far cheaper than paging through records), or the full record of one asset whose id you already \
+have (use assetacct_get_asset).
 
 How it works: search_text is a case-insensitive substring match over asset, fixed_asset, asset_desc, \
 description and material number (% and _ are matched literally). fixed_asset, material_number, status and \

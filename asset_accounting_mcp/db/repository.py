@@ -10,10 +10,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from ..errors import InvalidRequest
 from ..models import (
     NBV_AS_OF,
     AssetConcise,
     AssetDetailed,
+    AssetLookup,
     AssetSearchResult,
     AssetStatus,
     Filters,
@@ -273,6 +275,33 @@ class AssetRepository:
             items=items, total_count=page.total, count=len(items), limit=limit, offset=offset,
             has_more=page.has_more, next_offset=next_offset, response_format=response_format, hint=hint,
         )  # fmt: skip
+
+    async def get_asset(self, *, id: int | None, excel_row: int | None) -> AssetLookup:  # noqa: A002
+        """One full record by database id *or* by original spreadsheet row; exactly one must be given."""
+        if (id is None) == (excel_row is None):
+            raise InvalidRequest(
+                "Provide exactly one of `id` or `excel_row` (not both, not neither). "
+                "If you only have a name, code or cost center, search first to get an identifier."
+            )
+        if id is not None:
+            column, key, value = "id", "id", id
+            missing = f"No asset has id {id}."
+        else:
+            column, key, value = "source_excel_row", "excel_row", excel_row
+            missing = f"No asset is on spreadsheet row {excel_row}."
+        rows = await self._db.fetch_all(
+            f"SELECT {', '.join(DETAILED_COLUMNS)} FROM {TABLE} WHERE {column} = :{key}", {key: value}
+        )
+        if not rows:
+            return AssetLookup(
+                found=False,
+                asset=None,
+                hint=(
+                    f"{missing} Use assetacct_search_assets to find assets by text, fixed_asset, material_number, "
+                    "status or cost_center; every result lists its id and source_excel_row."
+                ),
+            )
+        return AssetLookup(found=True, asset=AssetDetailed(**_clean_row(rows[0])), hint=None)
 
     async def _cost_center_list(self) -> str:
         rows = await self._db.fetch_all(

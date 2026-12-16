@@ -94,3 +94,9 @@ class DatabaseQueryError(AppError):
 
     def __init__(self) -> None:
         super().__init__("The database could not run this query. Details are in the server log.")
+
+
+class InvalidRequest(AppError):
+    """The arguments are individually valid but wrong together. Not retryable: the caller must change the request."""
+
+    code = "invalid_request"

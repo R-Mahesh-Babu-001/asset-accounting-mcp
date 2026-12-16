@@ -14,7 +14,7 @@ import sys
 
 from mcp import Client, StdioServerParameters
 
-from asset_accounting_mcp.tools import portfolio
+from asset_accounting_mcp.tools import get_asset, portfolio, search
 
 
 def show(title: str, value: object) -> None:
@@ -36,16 +36,23 @@ async def main() -> int:
         tools = await client.list_tools()
         show("list_tools", tools.model_dump(mode="json", by_alias=True, exclude_none=True))
 
-        for label, args in [
-            ("call get_portfolio_summary {} (overall totals)", {}),
-            ("call get_portfolio_summary group_by=status", {"group_by": "status"}),
-            ("call get_portfolio_summary group_by=cost_center sort_by=net_book_value limit=2", {"group_by": "cost_center", "sort_by": "net_book_value", "limit": 2}),
-            ("call get_portfolio_summary status=Retired (filtered totals)", {"status": "Retired"}),
-            ("call get_portfolio_summary cost_center=NO-SUCH-CC (empty result + hint)", {"cost_center": "NO-SUCH-CC"}),
-            ("call get_portfolio_summary group_by=bogus (invalid input)", {"group_by": "bogus"}),
-        ]:
-            result = await client.call_tool(portfolio.NAME, args)
-            show(label, result.model_dump(mode="json", by_alias=True, exclude_none=True))
+        calls = [
+            (portfolio.NAME, "overall totals", {}),
+            (portfolio.NAME, "by cost center, top 3 by net book value", {"group_by": "cost_center", "sort_by": "net_book_value", "limit": 3}),
+            (portfolio.NAME, "unknown cost center -> zeros + hint", {"cost_center": "NO-SUCH-CC"}),
+            (search.NAME, "top 2 by net book value (concise)", {"sort_by": "net_book_value", "limit": 2}),
+            (search.NAME, "Retired assets, 1 per page, detailed", {"status": "Retired", "limit": 1, "response_format": "detailed"}),
+            (search.NAME, "zero matches -> empty page + hint", {"search_text": "zzzz-no-such-text"}),
+            (get_asset.NAME, "by id", {"id": 831}),
+            (get_asset.NAME, "by excel_row", {"excel_row": 4}),
+            (get_asset.NAME, "unknown id -> found=false + hint", {"id": 999999}),
+            (get_asset.NAME, "both identifiers -> tool error", {"id": 1, "excel_row": 2}),
+            (search.NAME, "misspelled argument -> tool error", {"costcenter": "1110"}),
+            (portfolio.NAME, "invalid enum -> tool error", {"group_by": "bogus"}),
+        ]
+        for tool, label, args in calls:
+            result = await client.call_tool(tool, args)
+            show(f"{tool} {json.dumps(args)}  # {label}", result.model_dump(mode="json", by_alias=True, exclude_none=True))
     return 0
 
 
