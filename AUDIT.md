@@ -244,3 +244,27 @@ The tool names, schemas and annotations are sound and should stay stable so exis
 - Ran: offline tests; stdio raw JSON-RPC; a `fastmcp` client over a stdio subprocess against the live DB (all tools plus edge cases); read-only catalog queries and timing (each in a `READ ONLY` transaction via the app's own `execute_query`); failure-mode launches with throwaway or local URLs; HTTP probes on a local port with a throwaway token; `HEAD` in a scratch copy with a dummy URL.
 - Probe scripts live in the session scratchpad and are not part of the repo.
 - No process I started is still running, and `git status` is unchanged apart from this file.
+
+
+## 11. Remediation Status (`fix-open-items`)
+
+| ID | Status | Evidence |
+|---|---|---|
+| **S-1** | **Blocked (manual DB step)** | Live catalog query returned `is_reader_role=False`, `can_insert=True`, `reader_role_exists=False` (`tx_ro=on` active). `supabase_readonly_role.sql` is now idempotent; `test_reader_role_is_active_and_cannot_write` added in `tests/integration/test_live_database.py` (awaiting user SQL run + `DATABASE_URL` swap). |
+| **H-1** | **Fixed** | `server.py:create_app()` fails closed without auth; `config.py` defaults `HOST=127.0.0.1`; `BearerAuthMiddleware` enforces `>= 32` chars (`tests/test_auth_and_http.py`). |
+| **H-2** | **Fixed** | `/ready` remains open for probes while enforcing `EnforceHTTPSMiddleware` and `RateLimitMiddleware` (`test_ready_applies_https_and_rate_limit_while_open_for_probes`). |
+| **H-3** | **Fixed (v2)** | `asset_accounting_mcp/db/client.py` + `engine.py` enforce connect, pool, statement, and total timeouts (`test_database_down_is_a_clean_actionable_tool_error_without_leaks`). |
+| **H-4** | **Fixed (v2)** | `asset_accounting_mcp/db/pagination.py` uses `COUNT(*) OVER()` in one `READ ONLY` snapshot transaction (`postgresql_readonly=True`). |
+| **M-1** | **Fixed** | `auth.py` compares UTF-8 bytes (`secrets.compare_digest`); `test_non_ascii_authorization_header_returns_401_not_500` returns `401`. |
+| **M-2** | **Fixed** | `server.py` passes `stateless_http=True` to `mcp.http_app(...)`; `test_stateless_http_across_separate_app_instances` passes across two `TestClient` instances. |
+| **M-3** | **Fixed** | `requirements.txt` exported from `uv.lock` with `--hash=sha256:...`; `render.yaml` uses `pip install --require-hashes -r requirements.txt` (`tests/unit/test_packaging_pins.py`). |
+| **M-4** | **Fixed (v2)** | `asset_accounting_mcp/config.py` validates env vars eagerly; `client.py` maps driver/SQLAlchemy errors to `AppError`. |
+| **M-5** | **Blocked (CA file needed)** | Added `DB_SSL_CA_FILE` + `verify-full`/`verify-ca` `ssl.SSLContext` support (`tests/unit/test_ssl_ca_config.py`). Default remains `require` because the Supabase CA file is not in the workspace. |
+| **M-6** | **Fixed (documented out of scope)** | JWT (`iss`, `aud`, `exp`) added in `auth.py`; `/.well-known/oauth-protected-resource` documented out of scope for static Bearer auth in `SECURITY.md` (`test_oauth_protected_resource_metadata_is_not_exposed_for_static_bearer`). |
+| **M-7** | **Fixed (v2)** | `asset_accounting_mcp/db/repository.py` uses explicit column lists (`CONCISE_COLUMNS` / `DETAILED_COLUMNS`). Legacy `server.py` retains `SELECT *` for v1 compatibility. |
+| **L-1** | **Fixed** | `chmod 600 .env` applied (`600`). |
+| **L-2, L-3, L-4, L-9, L-10** | **Fixed (v2)** | `max_results` schema cap, `null` empty sums, `as_of_nbv`, redacted `stderr` logging, failure-mode tests in `tests/`. |
+| **L-5** | **Not fixed (verify on Render)** | `POST /mcp/` trailing-slash `307` `Location` scheme behind Render's TLS proxy must be verified on Render. |
+| **L-6** | **Not fixed (verify on Render)** | `HOST` env var collision in shell/CI must be verified on Render. |
+| **L-7** | **Fixed** | `test_db.py` (and `smoke_test.py`) deleted. |
+| **L-8** | **Fixed** | `supabase_readonly_role.sql` made idempotent (`DO $$ ... IF NOT EXISTS`, `DROP POLICY IF EXISTS`) with `ALTER ROLE asset_mcp_reader SET statement_timeout = '10000'` (`tests/unit/test_readonly_role_sql.py`). |
