@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
+import server
 from auth import (
     BearerAuthMiddleware,
     EnforceHTTPSMiddleware,
@@ -20,7 +21,6 @@ from auth import (
     RateLimitMiddleware,
 )
 from database import DatabaseError
-import server
 
 STRONG_TOKEN = "super-secret-token-at-least-32-chars!"
 JWT_SECRET = "test-jwt-hmac-secret-at-least-32-bytes!"
@@ -191,9 +191,8 @@ class TestHttpHealthEndpoints(unittest.TestCase):
             mcp_auth_jwt_secret="",
             mcp_auth_jwks_url="",
         )
-        with patch.object(server, "settings", insecure_settings):
-            with self.assertRaises(ValueError):
-                server.create_app()
+        with patch.object(server, "settings", insecure_settings), self.assertRaises(ValueError):
+            server.create_app()
 
     def test_health_and_ready_endpoints(self) -> None:
         secure_settings = replace(
@@ -218,6 +217,38 @@ class TestHttpHealthEndpoints(unittest.TestCase):
             unready_resp = client.get("/ready")
             self.assertEqual(unready_resp.status_code, 503)
             self.assertEqual(unready_resp.json()["status"], "unavailable")
+
+    def test_stateless_http_across_separate_app_instances(self) -> None:
+        secure_settings = replace(
+            server.settings,
+            mcp_auth_token=STRONG_TOKEN,
+            require_https=False,
+        )
+        headers = {
+            "Authorization": f"Bearer {STRONG_TOKEN}",
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }
+        init_payload = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1.0"},
+            },
+        }
+        list_payload = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+
+        with patch.object(server, "settings", secure_settings):
+            with TestClient(server.create_app()) as c1:
+                r1 = c1.post("/mcp", json=init_payload, headers=headers)
+                self.assertEqual(r1.status_code, 200, r1.text)
+            with TestClient(server.create_app()) as c2:
+                r2 = c2.post("/mcp", json=list_payload, headers=headers)
+                self.assertEqual(r2.status_code, 200, r2.text)
+                self.assertIn("get_asset_summary", r2.text)
 
 
 if __name__ == "__main__":

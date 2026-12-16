@@ -664,7 +664,7 @@ def create_app():
             audience=settings.mcp_auth_audience,
         )
     )
-    return mcp.http_app(transport="http", middleware=middleware)
+    return mcp.http_app(transport="http", middleware=middleware, stateless_http=True)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
