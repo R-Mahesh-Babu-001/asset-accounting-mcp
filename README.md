@@ -88,7 +88,9 @@ All tools are read-only (`readOnlyHint=true`, `destructiveHint=false`, `idempote
 
 ---
 
-## Client Configuration (Antigravity / MCP Desktop)
+## Client Configuration
+
+### Local (`stdio`, v2 `asset_accounting_mcp`)
 
 Add the following to your MCP client configuration (e.g. `~/.gemini/antigravity/mcp_config.json`):
 
@@ -100,6 +102,23 @@ Add the following to your MCP client configuration (e.g. `~/.gemini/antigravity/
       "args": ["-m", "asset_accounting_mcp"],
       "env": {
         "ASSET_MCP_ENV_FILE": "/home/rmahesh/Downloads/asset-accounting-mcp/.env"
+      }
+    }
+  }
+}
+```
+
+### Remote on Render (Streamable HTTP)
+
+Deploy using [render.yaml](render.yaml) (connect the `restructure` branch or merge to `main`, and set `DATABASE_URL` in Render's Environment tab). Then point your MCP client at your Render service URL:
+
+```json
+{
+  "mcpServers": {
+    "asset-accounting-remote": {
+      "serverUrl": "https://<your-render-service>.onrender.com/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_MCP_AUTH_TOKEN>"
       }
     }
   }
