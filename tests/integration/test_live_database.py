@@ -84,6 +84,19 @@ class TestLive(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(DatabaseQueryError):  # SQLSTATE 25006 read_only_sql_transaction
             await self.db.read(try_write, idempotent=False)
 
+    async def test_reader_role_is_active_and_cannot_write(self):
+        rows = await self.db.fetch_all(
+            "SELECT current_user AS role_name, "
+            "has_table_privilege(current_user, 'public.asset_accounting_records', 'INSERT') AS can_insert, "
+            "has_table_privilege(current_user, 'public.asset_accounting_records', 'UPDATE') AS can_update, "
+            "has_table_privilege(current_user, 'public.asset_accounting_records', 'DELETE') AS can_delete"
+        )
+        r = rows[0]
+        self.assertTrue(r["role_name"].startswith("asset_mcp_reader"), f"unexpected role: {r['role_name']}")
+        self.assertFalse(r["can_insert"])
+        self.assertFalse(r["can_update"])
+        self.assertFalse(r["can_delete"])
+
     async def test_statement_timeout_is_enforced_through_the_pooler(self):
         short = dataclasses.replace(self.settings, db_statement_timeout_ms=1000)
         db = ReadOnlyDatabase.from_settings(short)
