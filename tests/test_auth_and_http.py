@@ -250,6 +250,29 @@ class TestHttpHealthEndpoints(unittest.TestCase):
                 self.assertEqual(r2.status_code, 200, r2.text)
                 self.assertIn("get_asset_summary", r2.text)
 
+    def test_ready_applies_https_and_rate_limit_while_open_for_probes(self) -> None:
+        hardened = replace(
+            server.settings,
+            mcp_auth_token=STRONG_TOKEN,
+            require_https=True,
+            rate_limit_rpm=2,
+        )
+        with (
+            patch.object(server, "settings", hardened),
+            patch("server.check_database_connection", AsyncMock(return_value=996)),
+        ):
+            client = TestClient(server.create_app())
+            # Plain HTTP is rejected on /ready
+            self.assertEqual(client.get("/ready").status_code, 403)
+            # HTTPS probe succeeds without Bearer token
+            https_headers = {"X-Forwarded-Proto": "https", "X-Forwarded-For": "10.0.0.5"}
+            self.assertEqual(client.get("/ready", headers=https_headers).status_code, 200)
+            self.assertEqual(client.get("/ready", headers=https_headers).status_code, 200)
+            # 3rd request within window is rate-limited
+            limited = client.get("/ready", headers=https_headers)
+            self.assertEqual(limited.status_code, 429)
+            self.assertIn("retry-after", limited.headers)
+
 
 if __name__ == "__main__":
     unittest.main()
