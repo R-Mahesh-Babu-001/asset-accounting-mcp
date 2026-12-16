@@ -34,10 +34,10 @@ legacy = [
 default-groups = ["legacy"]
 
 [tool.hatch.version]
-path = "asset_accounting_mcp/__init__.py"
+path = "src/asset_accounting_mcp/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["asset_accounting_mcp"]
+packages = ["src/asset_accounting_mcp"]
 
 [tool.ruff]
 line-length = 110
