@@ -273,6 +273,18 @@ class TestHttpHealthEndpoints(unittest.TestCase):
             self.assertEqual(limited.status_code, 429)
             self.assertIn("retry-after", limited.headers)
 
+    def test_oauth_protected_resource_metadata_is_not_exposed_for_static_bearer(self) -> None:
+        secure_settings = replace(
+            server.settings,
+            mcp_auth_token=STRONG_TOKEN,
+            require_https=False,
+        )
+        with patch.object(server, "settings", secure_settings):
+            client = TestClient(server.create_app())
+            resp = client.get("/.well-known/oauth-protected-resource")
+            self.assertEqual(resp.status_code, 401)
+            self.assertEqual(resp.headers.get("www-authenticate"), "Bearer")
+
 
 if __name__ == "__main__":
     unittest.main()
