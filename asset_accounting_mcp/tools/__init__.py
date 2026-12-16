@@ -5,8 +5,9 @@ from __future__ import annotations
 from mcp.server import MCPServer
 
 from ..db.repository import AssetRepository
-from . import portfolio
+from . import portfolio, search
 
 
 def register_all(server: MCPServer, repo: AssetRepository, *, max_results: int) -> None:
     portfolio.register(server, repo, max_results=max_results)
+    search.register(server, repo, max_results=max_results)

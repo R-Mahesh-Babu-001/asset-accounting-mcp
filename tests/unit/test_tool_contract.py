@@ -86,6 +86,17 @@ class ToolContract(unittest.IsolatedAsyncioTestCase):
                 for name, prop in out["properties"].items():
                     self.assertTrue(prop.get("description") or "$ref" in prop or "anyOf" in prop, name)
 
+    def test_descriptions_only_reference_tools_that_exist(self):
+        names = {t.name for t in self.tools}
+        for t in self.tools:
+            for mentioned in set(re.findall(rf"{PREFIX}[a-z_]+", t.description)):
+                with self.subTest(tool=t.name, mentions=mentioned):
+                    self.assertIn(mentioned, names)
+            for field, prop in t.input_schema["properties"].items():
+                for mentioned in set(re.findall(rf"{PREFIX}[a-z_]+", prop.get("description", ""))):
+                    with self.subTest(tool=t.name, field=field, mentions=mentioned):
+                        self.assertIn(mentioned, names)
+
     async def test_unknown_arguments_are_rejected_not_silently_ignored(self):
         async with Client(self.server) as client:
             for t in self.tools:

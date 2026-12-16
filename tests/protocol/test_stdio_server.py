@@ -14,7 +14,7 @@ import unittest
 
 from mcp import Client, StdioServerParameters
 
-from asset_accounting_mcp.tools import portfolio
+from asset_accounting_mcp.tools import portfolio, search
 
 PASSWORD = "T3stPassw0rdZ"
 ENV = {
@@ -34,13 +34,13 @@ def params() -> StdioServerParameters:
 
 
 class TestListTools(unittest.IsolatedAsyncioTestCase):
-    async def test_lists_the_one_tool_with_full_metadata(self):
+    async def test_lists_exactly_the_planned_tools_with_full_metadata(self):
         async with Client(params()) as client:
             self.assertEqual(client.protocol_version, "2026-07-28")
             self.assertEqual(client.server_info.name, "asset-accounting-mcp")
             result = await client.list_tools()
-        self.assertEqual([t.name for t in result.tools], [portfolio.NAME])
-        tool = result.tools[0]
+        self.assertEqual(sorted(t.name for t in result.tools), sorted([portfolio.NAME, search.NAME]))
+        tool = next(t for t in result.tools if t.name == portfolio.NAME)
         self.assertEqual(tool.title, "Get Portfolio Summary")
         self.assertIn("group_by='cost_center'", tool.description)
         a = tool.annotations
@@ -117,7 +117,7 @@ class TestRawWire(unittest.TestCase):
             msg = json.loads(line)  # raises if anything non-JSON was written to stdout
             self.assertEqual(msg["jsonrpc"], "2.0")
         reply = next(json.loads(l) for l in lines if json.loads(l).get("id") == 1)
-        self.assertEqual(reply["result"]["tools"][0]["name"], portfolio.NAME)
+        self.assertEqual(sorted(t["name"] for t in reply["result"]["tools"]), sorted([portfolio.NAME, search.NAME]))
         self.assertEqual(reply["result"]["resultType"], "complete")
         self.assertIn("starting asset-accounting-mcp", err)
         self.assertNotIn(PASSWORD, out + err)

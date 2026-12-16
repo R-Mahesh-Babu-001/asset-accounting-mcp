@@ -18,6 +18,10 @@ READ_ONLY = ToolAnnotations(
 
 # Offset is bounded so the schema has a real maximum; the register has about a thousand rows.
 MAX_OFFSET = 100_000
+# Largest value of a Postgres bigint / integer column, so numeric filters are rejected here with a clear message
+# instead of failing inside the driver with an opaque "out of range" error.
+MAX_BIGINT = 9_223_372_036_854_775_807
+MAX_INT4 = 2_147_483_647
 
 
 def forbid_unknown_arguments(server: MCPServer, tool_name: str) -> None:
