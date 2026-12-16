@@ -107,6 +107,26 @@ class ToolContract(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("definitely_not_a_field", text)
                     self.assertNotIn("Traceback", text)
 
+    async def test_unknown_argument_error_tells_the_model_what_it_could_have_sent(self):
+        async with Client(self.server) as client:
+            for t in self.tools:
+                with self.subTest(tool=t.name):
+                    result = await client.call_tool(t.name, {"definitely_not_a_field": 1})
+                    text = result.content[0].text
+                    self.assertIn("Valid arguments:", text)
+                    for valid in t.input_schema["properties"]:
+                        self.assertIn(valid, text)
+
+    async def test_other_validation_errors_keep_their_specific_message_and_field(self):
+        async with Client(self.server) as client:
+            result = await client.call_tool("assetacct_get_portfolio_summary", {"group_by": "bogus", "limit": 0})
+        text = result.content[0].text
+        self.assertIn("2 validation errors", text)
+        self.assertIn("group_by", text)
+        self.assertIn("Input should be 'none', 'status' or 'cost_center'", text)
+        self.assertIn("limit", text)
+        self.assertIn("greater than or equal to 1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

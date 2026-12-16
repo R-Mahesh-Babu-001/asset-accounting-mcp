@@ -3,9 +3,12 @@ tool function: the SDK derives the input schema from the function's real annotat
 
 from __future__ import annotations
 
+from typing import Any
+
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic_core import InitErrorDetails, PydanticCustomError
 
 # Every tool in this server only reads, never changes anything, can be repeated safely, and talks only to the
 # one database (a closed world, not the open internet).
@@ -24,6 +27,20 @@ MAX_BIGINT = 9_223_372_036_854_775_807
 MAX_INT4 = 2_147_483_647
 
 
+def _with_recovery_guidance(exc: ValidationError, valid_arguments: list[str]) -> ValidationError:
+    """Same errors, same locations, same messages, except an unknown argument now lists the valid ones, so the
+    model can correct a typo in one step. (A ValidationError cannot be subclassed or edited, so it is rebuilt.)"""
+    rebuilt: list[InitErrorDetails] = []
+    for err in exc.errors(include_url=False, include_context=False):
+        message = err["msg"]
+        if err["type"] == "extra_forbidden":
+            message = f"Unknown argument. Valid arguments: {', '.join(valid_arguments)}."
+        rebuilt.append(
+            InitErrorDetails(type=PydanticCustomError(err["type"], message), loc=tuple(err["loc"]), input=err["input"])
+        )
+    return ValidationError.from_exception_data(exc.title, rebuilt)
+
+
 def forbid_unknown_arguments(server: MCPServer, tool_name: str) -> None:
     """Make ``tool_name`` reject unknown argument names instead of silently ignoring them.
 
@@ -39,10 +56,23 @@ def forbid_unknown_arguments(server: MCPServer, tool_name: str) -> None:
     if tool is None:
         raise RuntimeError(f"tool {tool_name!r} is not registered")
     base = tool.fn_metadata.arg_model
+    valid = [field.alias or name for name, field in base.model_fields.items()]
+
+    def model_validate(cls: type[BaseModel], obj: Any, **kwargs: Any) -> BaseModel:
+        try:
+            return BaseModel.model_validate.__func__(cls, obj, **kwargs)  # type: ignore[attr-defined]
+        except ValidationError as exc:
+            raise _with_recovery_guidance(exc, valid) from None
+
+    # Same class name on purpose: pydantic uses it as the error title and the published schema title.
     strict = type(base)(
         base.__name__,
         (base,),
-        {"model_config": ConfigDict(extra="forbid"), "__module__": base.__module__},
+        {
+            "model_config": ConfigDict(extra="forbid"),
+            "__module__": base.__module__,
+            "model_validate": classmethod(model_validate),
+        },
     )
     tool.fn_metadata.arg_model = strict
     tool.parameters = {**tool.parameters, "additionalProperties": False}
