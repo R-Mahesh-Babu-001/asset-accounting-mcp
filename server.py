@@ -17,8 +17,13 @@ from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from auth import BearerAuthMiddleware
-from config import Settings, TransportMode
+from auth import (
+    BearerAuthMiddleware,
+    EnforceHTTPSMiddleware,
+    OriginValidationMiddleware,
+    RateLimitMiddleware,
+)
+from config import Settings, TransportMode, is_loopback_host
 from database import DatabaseError, check_database_connection, dispose_engine, execute_query
 from serialization import escape_like, format_monetary, serialize_rows
 
@@ -628,14 +633,37 @@ def asset_portfolio_review_prompt(cost_center: str = "") -> str:
 
 
 def create_app():
-    """Create the Starlette/FastMCP ASGI app for HTTP deployments."""
-    middleware = None
-    if settings.mcp_auth_token:
-        middleware = [Middleware(BearerAuthMiddleware, token=settings.mcp_auth_token)]
-    else:
-        logger.warning(
-            "MCP_AUTH_TOKEN is not set; HTTP MCP endpoints are running WITHOUT authentication!"
+    """Create the Starlette/FastMCP ASGI app for HTTP deployments (fail-closed)."""
+    has_static = bool(settings.mcp_auth_token)
+    has_jwt = bool(settings.mcp_auth_jwt_secret or settings.mcp_auth_jwks_url)
+    if not has_static and not has_jwt:
+        raise ValueError(
+            "Refusing to start HTTP MCP server without authentication: "
+            "set MCP_AUTH_TOKEN (>= 32 chars) or JWT settings (MCP_AUTH_JWT_SECRET / MCP_AUTH_JWKS_URL)."
         )
+
+    middleware: list[Middleware] = [
+        Middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_rpm),
+    ]
+    if settings.require_https:
+        middleware.append(Middleware(EnforceHTTPSMiddleware))
+    middleware.append(
+        Middleware(
+            OriginValidationMiddleware,
+            allowed_origins=settings.allowed_origins,
+            allow_loopback_origins=is_loopback_host(settings.host),
+        )
+    )
+    middleware.append(
+        Middleware(
+            BearerAuthMiddleware,
+            token=settings.mcp_auth_token,
+            jwt_secret=settings.mcp_auth_jwt_secret,
+            jwks_url=settings.mcp_auth_jwks_url,
+            issuer=settings.mcp_auth_issuer,
+            audience=settings.mcp_auth_audience,
+        )
+    )
     return mcp.http_app(transport="http", middleware=middleware)
 
 

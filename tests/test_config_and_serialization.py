@@ -18,6 +18,8 @@ class TestConfig(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             s = Settings.from_env(load_env_file=False)
             self.assertEqual(s.mcp_transport, "stdio")
+            self.assertEqual(s.host, "127.0.0.1")
+            self.assertFalse(s.require_https)
             self.assertEqual(s.mcp_server_name, "asset-accounting-mcp")
             self.assertEqual(s.db_pool_size, 1)
             self.assertEqual(s.db_max_overflow, 0)
@@ -44,6 +46,16 @@ class TestConfig(unittest.TestCase):
         with patch.dict(os.environ, {"MAX_RESULTS": "abc"}, clear=True):
             with self.assertRaises(ValueError):
                 Settings.from_env(load_env_file=False)
+
+    def test_non_loopback_host_enables_require_https_by_default(self) -> None:
+        with patch.dict(os.environ, {"HOST": "0.0.0.0"}, clear=True):
+            s = Settings.from_env(load_env_file=False)
+            self.assertTrue(s.require_https)
+
+    def test_allowed_origins_parsed(self) -> None:
+        with patch.dict(os.environ, {"ALLOWED_ORIGINS": "https://a.example, https://b.example"}, clear=True):
+            s = Settings.from_env(load_env_file=False)
+            self.assertEqual(s.allowed_origins, ("https://a.example", "https://b.example"))
 
 
 class TestSerialization(unittest.TestCase):

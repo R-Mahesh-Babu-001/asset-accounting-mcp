@@ -31,7 +31,8 @@ description and material number (% and _ are matched literally). fixed_asset, ma
 cost_center are exact matches. All filters combine with AND. Default order is the source spreadsheet row; set \
 sort_by to a metric to rank (largest first unless sort_order='asc'; records with no value always come last). \
 Money values are exact decimal strings, there is no currency column, and net book value is as of {NBV_AS_OF}. \
-response_format 'concise' (default) returns 11 key fields per record; 'detailed' returns all 21 columns and is \
+response_format 'concise' (default) returns 11 key fields per record (omitting the longer `description` column, \
+which `search_text` also searches); 'detailed' returns all 21 columns and is \
 about three times larger, so use a small limit with it. Zero matches is not an error: you get an empty list and \
 a hint. While has_more is true, call again with offset = next_offset."""
 

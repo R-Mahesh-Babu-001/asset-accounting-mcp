@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
+
+# Strip ASCII control characters (preserving \n, \r, \t) and Unicode bidirectional overrides.
+_UNSAFE_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def sanitize_text(value: str) -> str:
+    """Remove control and bidi-override characters from untrusted database or reflected strings."""
+    return _UNSAFE_CONTROL_CHARS.sub("", value)
 
 
 def format_money(value: Decimal | int | float | str | None) -> str | None:

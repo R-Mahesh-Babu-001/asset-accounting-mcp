@@ -15,6 +15,12 @@ services:
         value: asset-accounting-mcp
       - key: MCP_TRANSPORT
         value: http
+      - key: HOST
+        value: 0.0.0.0
+      - key: REQUIRE_HTTPS
+        value: "true"
+      - key: RATE_LIMIT_RPM
+        value: "120"
       - key: DB_POOL_SIZE
         value: "1"
       - key: DB_MAX_OVERFLOW

@@ -1,39 +1,55 @@
-"""Unit tests for pure ASGI BearerAuthMiddleware and HTTP health/ready routes."""
+"""Unit and security regression tests for pure ASGI HTTP middleware and fail-closed HTTP app."""
 
 from __future__ import annotations
 
+import time
 import unittest
+from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
+import jwt
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from auth import BearerAuthMiddleware
+from auth import (
+    BearerAuthMiddleware,
+    EnforceHTTPSMiddleware,
+    OriginValidationMiddleware,
+    RateLimitMiddleware,
+)
 from database import DatabaseError
 import server
+
+STRONG_TOKEN = "super-secret-token-at-least-32-chars!"
+JWT_SECRET = "test-jwt-hmac-secret-at-least-32-bytes!"
+JWT_ISSUER = "https://auth.example.test"
+JWT_AUDIENCE = "https://mcp.example.test/mcp"
+
+
+def _make_app() -> Starlette:
+    async def protected(_request):
+        return JSONResponse({"ok": True})
+
+    async def health(_request):
+        return JSONResponse({"status": "ok"})
+
+    async def ready(_request):
+        return JSONResponse({"status": "ready"})
+
+    return Starlette(
+        routes=[
+            Route("/mcp", protected),
+            Route("/health", health),
+            Route("/ready", ready),
+        ]
+    )
 
 
 class TestBearerAuthMiddleware(unittest.TestCase):
     def setUp(self) -> None:
-        async def protected(_request):
-            return JSONResponse({"ok": True})
-
-        async def health(_request):
-            return JSONResponse({"status": "ok"})
-
-        async def ready(_request):
-            return JSONResponse({"status": "ready"})
-
-        app = Starlette(
-            routes=[
-                Route("/mcp", protected),
-                Route("/health", health),
-                Route("/ready", ready),
-            ]
-        )
-        self.client = TestClient(BearerAuthMiddleware(app, token="super-secret-token"))
+        self.client = TestClient(BearerAuthMiddleware(_make_app(), token=STRONG_TOKEN))
 
     def test_health_and_ready_bypass_auth(self) -> None:
         self.assertEqual(self.client.get("/health").status_code, 200)
@@ -43,20 +59,150 @@ class TestBearerAuthMiddleware(unittest.TestCase):
         resp = self.client.get("/mcp")
         self.assertEqual(resp.status_code, 401)
         self.assertEqual(resp.headers.get("www-authenticate"), "Bearer")
+        self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
 
     def test_wrong_token_returns_401(self) -> None:
         resp = self.client.get("/mcp", headers={"Authorization": "Bearer wrong"})
         self.assertEqual(resp.status_code, 401)
 
+    def test_non_ascii_authorization_header_returns_401_not_500(self) -> None:
+        import asyncio
+
+        app = BearerAuthMiddleware(_make_app(), token=STRONG_TOKEN)
+        messages: list[dict] = []
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(msg):
+            messages.append(msg)
+
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/mcp",
+            "headers": [(b"authorization", b"Bearer \xe9")],
+        }
+        asyncio.run(app(scope, receive, send))
+        self.assertEqual(messages[0]["status"], 401)
+
     def test_valid_token_case_insensitive_scheme_succeeds(self) -> None:
-        resp = self.client.get("/mcp", headers={"Authorization": "bearer super-secret-token"})
+        resp = self.client.get("/mcp", headers={"Authorization": f"bearer {STRONG_TOKEN}"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {"ok": True})
+        self.assertEqual(resp.headers.get("cache-control"), "no-store")
+
+    def test_short_static_token_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            BearerAuthMiddleware(_make_app(), token="too-short")
+
+    def test_jwt_requires_issuer_and_audience_config(self) -> None:
+        with self.assertRaises(ValueError):
+            BearerAuthMiddleware(_make_app(), jwt_secret=JWT_SECRET, issuer="", audience=JWT_AUDIENCE)
+        with self.assertRaises(ValueError):
+            BearerAuthMiddleware(_make_app(), jwt_secret=JWT_SECRET, issuer=JWT_ISSUER, audience="")
+
+    def test_jwt_validation_enforces_iss_aud_exp(self) -> None:
+        client = TestClient(
+            BearerAuthMiddleware(
+                _make_app(),
+                jwt_secret=JWT_SECRET,
+                issuer=JWT_ISSUER,
+                audience=JWT_AUDIENCE,
+            )
+        )
+        now = int(time.time())
+        valid_tok = jwt.encode(
+            {"sub": "u1", "iss": JWT_ISSUER, "aud": JWT_AUDIENCE, "exp": now + 300},
+            JWT_SECRET,
+            algorithm="HS256",
+        )
+        self.assertEqual(
+            client.get("/mcp", headers={"Authorization": f"Bearer {valid_tok}"}).status_code,
+            200,
+        )
+
+        bad_cases = [
+            {"sub": "u1", "iss": "https://other-issuer.test", "aud": JWT_AUDIENCE, "exp": now + 300},
+            {"sub": "u1", "iss": JWT_ISSUER, "aud": "https://other-server.test", "exp": now + 300},
+            {"sub": "u1", "iss": JWT_ISSUER, "aud": JWT_AUDIENCE, "exp": now - 10},
+            {"sub": "u1", "iss": JWT_ISSUER, "aud": JWT_AUDIENCE},  # missing exp
+        ]
+        for payload in bad_cases:
+            tok = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+            self.assertEqual(
+                client.get("/mcp", headers={"Authorization": f"Bearer {tok}"}).status_code,
+                401,
+            )
+
+
+class TestOriginValidationMiddleware(unittest.TestCase):
+    def test_explicit_allowed_origins(self) -> None:
+        client = TestClient(
+            OriginValidationMiddleware(_make_app(), allowed_origins=("https://app.example.test",))
+        )
+        self.assertEqual(client.get("/mcp").status_code, 200)
+        self.assertEqual(
+            client.get("/mcp", headers={"Origin": "https://app.example.test/"}).status_code,
+            200,
+        )
+        resp = client.get("/mcp", headers={"Origin": "https://evil.example.test"})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_loopback_origin_validation_blocks_dns_rebinding(self) -> None:
+        client = TestClient(OriginValidationMiddleware(_make_app(), allow_loopback_origins=True))
+        self.assertEqual(client.get("/mcp", headers={"Origin": "http://127.0.0.1:3000"}).status_code, 200)
+        self.assertEqual(client.get("/mcp", headers={"Origin": "http://localhost:5173"}).status_code, 200)
+        self.assertEqual(client.get("/mcp", headers={"Origin": "https://attacker.test"}).status_code, 403)
+
+
+class TestEnforceHTTPSMiddleware(unittest.TestCase):
+    def test_rejects_plain_http_except_health(self) -> None:
+        client = TestClient(EnforceHTTPSMiddleware(_make_app()))
+        self.assertEqual(client.get("/health").status_code, 200)
+        self.assertEqual(client.get("/mcp").status_code, 403)
+        self.assertEqual(
+            client.get("/mcp", headers={"X-Forwarded-Proto": "http"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.get("/mcp", headers={"X-Forwarded-Proto": "https"}).status_code,
+            200,
+        )
+
+
+class TestRateLimitMiddleware(unittest.TestCase):
+    def test_rate_limits_per_client_ip(self) -> None:
+        client = TestClient(RateLimitMiddleware(_make_app(), requests_per_minute=2))
+        self.assertEqual(client.get("/mcp", headers={"X-Forwarded-For": "1.2.3.4"}).status_code, 200)
+        self.assertEqual(client.get("/mcp", headers={"X-Forwarded-For": "1.2.3.4"}).status_code, 200)
+        blocked = client.get("/mcp", headers={"X-Forwarded-For": "1.2.3.4"})
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("retry-after", blocked.headers)
+        # Different IP is unaffected.
+        self.assertEqual(client.get("/mcp", headers={"X-Forwarded-For": "5.6.7.8"}).status_code, 200)
 
 
 class TestHttpHealthEndpoints(unittest.TestCase):
+    def test_create_app_fails_closed_without_auth(self) -> None:
+        insecure_settings = replace(
+            server.settings,
+            mcp_auth_token="",
+            mcp_auth_jwt_secret="",
+            mcp_auth_jwks_url="",
+        )
+        with patch.object(server, "settings", insecure_settings):
+            with self.assertRaises(ValueError):
+                server.create_app()
+
     def test_health_and_ready_endpoints(self) -> None:
-        app = server.create_app()
+        secure_settings = replace(
+            server.settings,
+            mcp_auth_token=STRONG_TOKEN,
+            require_https=False,
+        )
+        with patch.object(server, "settings", secure_settings):
+            app = server.create_app()
         client = TestClient(app)
 
         health_resp = client.get("/health")

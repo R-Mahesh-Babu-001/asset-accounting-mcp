@@ -29,7 +29,7 @@ from ..models import (
     SortOrder,
     Totals,
 )
-from ..serialization import escape_like, format_money
+from ..serialization import escape_like, format_money, sanitize_text
 from .client import ReadOnlyDatabase
 from .guard import run_select
 from .pagination import Page, fetch_page
@@ -310,12 +310,21 @@ class AssetRepository:
         return ", ".join(str(r["cost_center"]) for r in rows) or "(none found)"
 
     async def _unknown_cost_center_hint(self, requested: str) -> str:
+        safe_requested = sanitize_text(requested)[:100]
         return (
-            f"No assets match cost_center '{requested}' with these filters. "
+            f"No assets match cost_center '{safe_requested}' with these filters. "
             f"Valid cost centers: {await self._cost_center_list()}."
         )
 
 
 def _clean_row(row: dict[str, Any]) -> dict[str, Any]:
-    """Money columns become exact strings; everything else is passed through unchanged."""
-    return {k: (format_money(v) if k in _MONEY_COLUMNS else v) for k, v in row.items()}
+    """Money columns become exact strings; text columns are sanitized; everything else passes through."""
+    cleaned: dict[str, Any] = {}
+    for k, v in row.items():
+        if k in _MONEY_COLUMNS:
+            cleaned[k] = format_money(v)
+        elif isinstance(v, str):
+            cleaned[k] = sanitize_text(v)
+        else:
+            cleaned[k] = v
+    return cleaned
