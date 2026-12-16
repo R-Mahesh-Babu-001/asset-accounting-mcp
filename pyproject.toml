@@ -1,0 +1,17 @@
+[project]
+name = "asset-accounting-mcp"
+version = "1.0.0"
+description = "Production-grade read-only FastMCP server for public.asset_accounting_records"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=4,<5",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.30",
+    "python-dotenv>=1.0",
+    "uvicorn>=0.30",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

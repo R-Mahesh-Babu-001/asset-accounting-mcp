@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: python server.py
+    startCommand: python server.py --transport http
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
@@ -13,9 +13,17 @@ services:
         generateValue: true
       - key: MCP_SERVER_NAME
         value: asset-accounting-mcp
+      - key: MCP_TRANSPORT
+        value: http
       - key: DB_POOL_SIZE
         value: "1"
       - key: DB_MAX_OVERFLOW
         value: "0"
+      - key: DB_STATEMENT_TIMEOUT_MS
+        value: "10000"
+      - key: DB_SSL_MODE
+        value: require
       - key: MAX_RESULTS
         value: "100"
+      - key: LOG_LEVEL
+        value: INFO
