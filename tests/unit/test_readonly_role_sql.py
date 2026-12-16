@@ -5,7 +5,7 @@ from __future__ import annotations
 import pathlib
 import unittest
 
-SQL_PATH = pathlib.Path(__file__).resolve().parents[2] / "supabase_readonly_role.sql"
+SQL_PATH = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "supabase_readonly_role.sql"
 
 
 class TestReadOnlyRoleSql(unittest.TestCase):
