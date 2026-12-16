@@ -4,7 +4,6 @@ No database is needed: DATABASE_URL points at a closed local port, which is itse
 failure path (fast, clean, no leaked connection details).
 """
 
-import asyncio
 import json
 import os
 import subprocess
@@ -125,7 +124,7 @@ class TestRawWire(unittest.TestCase):
 
     def test_bad_config_exits_2_with_a_readable_stderr_message_and_empty_stdout(self):
         env = {**os.environ, "ASSET_MCP_ENV_FILE": "", "DATABASE_URL": f"postgresql://u:{PASSWORD}@h/db", "DB_POOL_SIZE": "nope"}
-        done = subprocess.run([sys.executable, "-m", "asset_accounting_mcp"], capture_output=True, text=True, env=env, timeout=30)
+        done = subprocess.run([sys.executable, "-m", "asset_accounting_mcp"], check=False, capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual(done.returncode, 2)
         self.assertEqual(done.stdout, "")
         self.assertIn("Invalid configuration (2 problems)", done.stderr)
@@ -135,7 +134,7 @@ class TestRawWire(unittest.TestCase):
 
     def test_check_config_ok_exits_0(self):
         env = {**os.environ, **ENV}
-        done = subprocess.run([sys.executable, "-m", "asset_accounting_mcp", "--check-config"], capture_output=True, text=True, env=env, timeout=30)
+        done = subprocess.run([sys.executable, "-m", "asset_accounting_mcp", "--check-config"], check=False, capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual((done.returncode, done.stdout), (0, ""))
         self.assertIn("configuration ok", done.stderr)
 

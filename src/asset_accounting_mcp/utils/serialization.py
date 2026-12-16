@@ -14,7 +14,7 @@ def sanitize_text(value: str) -> str:
     return _UNSAFE_CONTROL_CHARS.sub("", value)
 
 
-def format_money(value: Decimal | int | float | str | None) -> str | None:
+def format_money(value: Decimal | float | str | None) -> str | None:
     """Exact decimal string, never scientific notation. ``None`` stays ``None`` (an empty sum is not zero)."""
     if value is None:
         return None

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import unittest
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from unittest.mock import patch
 from uuid import UUID
@@ -38,14 +38,12 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(s.mcp_transport, "stdio")
 
     def test_invalid_transport_raises(self) -> None:
-        with patch.dict(os.environ, {"MCP_TRANSPORT": "grpc"}, clear=True):
-            with self.assertRaises(ValueError):
-                Settings.from_env(load_env_file=False)
+        with patch.dict(os.environ, {"MCP_TRANSPORT": "grpc"}, clear=True), self.assertRaises(ValueError):
+            Settings.from_env(load_env_file=False)
 
     def test_invalid_integer_raises(self) -> None:
-        with patch.dict(os.environ, {"MAX_RESULTS": "abc"}, clear=True):
-            with self.assertRaises(ValueError):
-                Settings.from_env(load_env_file=False)
+        with patch.dict(os.environ, {"MAX_RESULTS": "abc"}, clear=True), self.assertRaises(ValueError):
+            Settings.from_env(load_env_file=False)
 
     def test_non_loopback_host_enables_require_https_by_default(self) -> None:
         with patch.dict(os.environ, {"HOST": "0.0.0.0"}, clear=True):
@@ -61,7 +59,7 @@ class TestConfig(unittest.TestCase):
 class TestSerialization(unittest.TestCase):
     def test_serialize_value_handles_all_db_types(self) -> None:
         uid = UUID("12345678-1234-5678-1234-567812345678")
-        dt = datetime(2023, 1, 31, 12, 30, 0, tzinfo=timezone.utc)
+        dt = datetime(2023, 1, 31, 12, 30, 0, tzinfo=UTC)
         d = date(2023, 1, 31)
         t = time(12, 30, 0)
 

@@ -65,7 +65,7 @@ def forbid_unknown_arguments(server: MCPServer, tool_name: str) -> None:
             raise _with_recovery_guidance(exc, valid) from None
 
     # Same class name on purpose: pydantic uses it as the error title and the published schema title.
-    strict = type(base)(
+    strict = type(base)(  # type: ignore[misc]
         base.__name__,
         (base,),
         {

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 from contextlib import asynccontextmanager
-from typing import Any, Callable
+from typing import Any
 
 from asset_accounting_mcp.config import Settings
 
@@ -94,8 +95,8 @@ class Sleeps:
 
 def make_server(script=lambda sql, params: [], **settings_overrides):
     """An in-process MCPServer wired to a fake engine. Returns (server, engine). Test use only."""
-    from asset_accounting_mcp.services.client import ReadOnlyDatabase
     from asset_accounting_mcp.server import build_server
+    from asset_accounting_mcp.services.client import ReadOnlyDatabase
 
     settings = make_settings(**settings_overrides)
     engine = FakeEngine(script)

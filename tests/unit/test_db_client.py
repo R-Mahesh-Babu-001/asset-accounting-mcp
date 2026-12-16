@@ -5,7 +5,6 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from asset_accounting_mcp.services.client import ReadOnlyDatabase, classify
 from asset_accounting_mcp.utils.errors import (
-    AppError,
     DatabaseAuthError,
     DatabaseBusy,
     DatabaseQueryError,
@@ -92,7 +91,7 @@ class TestReadOnlyDatabase(unittest.IsolatedAsyncioTestCase):
 
     async def test_retries_are_bounded(self):
         engine = FakeEngine(connect_errors=[OSError("x")] * 10)
-        db, sleeps = make_db(engine, db_max_retries=2)
+        db, _sleeps = make_db(engine, db_max_retries=2)
         with self.assertRaises(DatabaseUnavailable) as ctx:
             await db.read(one_row)
         self.assertEqual(engine.connect_calls, 3)

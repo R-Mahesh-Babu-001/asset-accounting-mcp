@@ -10,7 +10,6 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from ..utils.errors import InvalidRequest
 from ..schemas.models import (
     NBV_AS_OF,
     AssetConcise,
@@ -29,6 +28,7 @@ from ..schemas.models import (
     SortOrder,
     Totals,
 )
+from ..utils.errors import InvalidRequest
 from ..utils.serialization import escape_like, format_money, sanitize_text
 from .client import ReadOnlyDatabase
 from .guard import run_select
@@ -253,8 +253,11 @@ class AssetRepository:
         )  # fmt: skip
         page = await self._db.fetch_page(select_sql, params, order_by=order_by, limit=limit, offset=offset)
 
-        row_model = AssetDetailed if response_format == "detailed" else AssetConcise
-        items = [row_model(**_clean_row(row)) for row in page.items]  # type: ignore[arg-type]
+        items: list[AssetDetailed] | list[AssetConcise] = (
+            [AssetDetailed(**_clean_row(row)) for row in page.items]
+            if response_format == "detailed"
+            else [AssetConcise(**_clean_row(row)) for row in page.items]
+        )
         next_offset = offset + len(items) if page.has_more else None
 
         hint = None
@@ -276,7 +279,7 @@ class AssetRepository:
             has_more=page.has_more, next_offset=next_offset, response_format=response_format, hint=hint,
         )  # fmt: skip
 
-    async def get_asset(self, *, id: int | None, excel_row: int | None) -> AssetLookup:  # noqa: A002
+    async def get_asset(self, *, id: int | None, excel_row: int | None) -> AssetLookup:
         """One full record by database id *or* by original spreadsheet row; exactly one must be given."""
         if (id is None) == (excel_row is None):
             raise InvalidRequest(
@@ -287,6 +290,7 @@ class AssetRepository:
             column, key, value = "id", "id", id
             missing = f"No asset has id {id}."
         else:
+            assert excel_row is not None
             column, key, value = "source_excel_row", "excel_row", excel_row
             missing = f"No asset is on spreadsheet row {excel_row}."
         rows = await self._db.fetch_all(
