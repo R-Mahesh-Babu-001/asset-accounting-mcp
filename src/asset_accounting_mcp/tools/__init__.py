@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp.server import MCPServer
 
-from ..db.repository import AssetRepository
+from ..services.repository import AssetRepository
 from . import get_asset, portfolio, search
 
 

@@ -5,14 +5,14 @@ from decimal import Decimal
 
 from mcp import Client
 
-from asset_accounting_mcp.db.client import ReadOnlyDatabase
-from asset_accounting_mcp.db.repository import (
+from asset_accounting_mcp.services.client import ReadOnlyDatabase
+from asset_accounting_mcp.services.repository import (
     CONCISE_COLUMNS,
     DETAILED_COLUMNS,
     AssetRepository,
     build_search_query,
 )
-from asset_accounting_mcp.serialization import escape_like
+from asset_accounting_mcp.utils.serialization import escape_like
 from asset_accounting_mcp.tools import search
 from tests.unit.helpers import FakeEngine, make_server, make_settings
 

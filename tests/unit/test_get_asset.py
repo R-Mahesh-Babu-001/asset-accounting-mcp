@@ -4,9 +4,9 @@ import unittest
 
 from mcp import Client
 
-from asset_accounting_mcp.db.client import ReadOnlyDatabase
-from asset_accounting_mcp.db.repository import DETAILED_COLUMNS, AssetRepository
-from asset_accounting_mcp.errors import InvalidRequest
+from asset_accounting_mcp.services.client import ReadOnlyDatabase
+from asset_accounting_mcp.services.repository import DETAILED_COLUMNS, AssetRepository
+from asset_accounting_mcp.utils.errors import InvalidRequest
 from asset_accounting_mcp.tools import get_asset
 from tests.unit.helpers import FakeEngine, make_server, make_settings
 from tests.unit.test_search_assets import full_row

@@ -10,8 +10,8 @@ from mcp.server.caching import CacheHint
 
 from . import __version__
 from .config import Settings
-from .db.client import ReadOnlyDatabase
-from .db.repository import AssetRepository
+from .services.client import ReadOnlyDatabase
+from .services.repository import AssetRepository
 from .tools import register_all
 
 INSTRUCTIONS = (

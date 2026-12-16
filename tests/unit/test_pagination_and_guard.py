@@ -1,7 +1,7 @@
 import unittest
 
-from asset_accounting_mcp.db.guard import ensure_order_by, ensure_select
-from asset_accounting_mcp.db.pagination import Page, fetch_page
+from asset_accounting_mcp.services.guard import ensure_order_by, ensure_select
+from asset_accounting_mcp.services.pagination import Page, fetch_page
 from tests.unit.helpers import FakeConn
 
 

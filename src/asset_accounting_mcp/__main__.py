@@ -12,8 +12,8 @@ import sys
 
 from . import __version__
 from .config import Settings, load_env_file
-from .errors import ConfigError
-from .logging_config import configure_logging
+from .utils.errors import ConfigError
+from .utils.logging_config import configure_logging
 
 logger = logging.getLogger("asset_accounting_mcp")
 

@@ -11,11 +11,11 @@ import unittest
 from decimal import Decimal
 
 from asset_accounting_mcp.config import Settings, load_env_file
-from asset_accounting_mcp.db.client import ReadOnlyDatabase
-from asset_accounting_mcp.db.guard import run_select
-from asset_accounting_mcp.db.repository import DETAILED_COLUMNS
-from asset_accounting_mcp.db.repository import AssetRepository
-from asset_accounting_mcp.errors import DatabaseQueryError, DatabaseTimeout
+from asset_accounting_mcp.services.client import ReadOnlyDatabase
+from asset_accounting_mcp.services.guard import run_select
+from asset_accounting_mcp.services.repository import DETAILED_COLUMNS
+from asset_accounting_mcp.services.repository import AssetRepository
+from asset_accounting_mcp.utils.errors import DatabaseQueryError, DatabaseTimeout
 
 EXPECTED = {"asset_count": 996, "capitalized_count": 909, "retired_count": 87,
             "historical_cost": "1339456835.45", "salvage_value": "135120087.14", "net_book_value": "709797842.32"}

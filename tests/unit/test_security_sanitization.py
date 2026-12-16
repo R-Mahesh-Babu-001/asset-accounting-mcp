@@ -5,9 +5,9 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 
-from asset_accounting_mcp.db.client import ReadOnlyDatabase
-from asset_accounting_mcp.db.repository import AssetRepository, _clean_row
-from asset_accounting_mcp.serialization import sanitize_text
+from asset_accounting_mcp.services.client import ReadOnlyDatabase
+from asset_accounting_mcp.services.repository import AssetRepository, _clean_row
+from asset_accounting_mcp.utils.serialization import sanitize_text
 from tests.unit.helpers import FakeEngine, make_settings
 
 

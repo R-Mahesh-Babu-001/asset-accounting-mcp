@@ -27,7 +27,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ..config import Settings
-from ..errors import (
+from ..utils.errors import (
     AppError,
     DatabaseAuthError,
     DatabaseBusy,

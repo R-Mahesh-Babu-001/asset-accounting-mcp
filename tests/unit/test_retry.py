@@ -1,7 +1,7 @@
 import unittest
 
-from asset_accounting_mcp.db.retry import RetryPolicy, call_with_retry
-from asset_accounting_mcp.errors import DatabaseBusy, DatabaseQueryError, DatabaseUnavailable
+from asset_accounting_mcp.services.retry import RetryPolicy, call_with_retry
+from asset_accounting_mcp.utils.errors import DatabaseBusy, DatabaseQueryError, DatabaseUnavailable
 from tests.unit.helpers import Sleeps
 
 POLICY = RetryPolicy(max_retries=2, base_delay_s=0.2, max_delay_s=1.0)

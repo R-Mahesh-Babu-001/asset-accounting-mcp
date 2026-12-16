@@ -1,9 +1,9 @@
 import unittest
 from decimal import Decimal
 
-from asset_accounting_mcp.db.client import ReadOnlyDatabase
-from asset_accounting_mcp.db.repository import AssetRepository, build_where
-from asset_accounting_mcp.serialization import format_money
+from asset_accounting_mcp.services.client import ReadOnlyDatabase
+from asset_accounting_mcp.services.repository import AssetRepository, build_where
+from asset_accounting_mcp.utils.serialization import format_money
 from tests.unit.helpers import FakeEngine, make_settings
 
 INJECTION = "x'; DROP TABLE public.asset_accounting_records; --"

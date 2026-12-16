@@ -13,8 +13,8 @@ import certifi
 import config as legacy_config
 import database as legacy_database
 from asset_accounting_mcp.config import Settings as V2Settings
-from asset_accounting_mcp.db.engine import create_engine
-from asset_accounting_mcp.errors import ConfigError
+from asset_accounting_mcp.services.engine import create_engine
+from asset_accounting_mcp.utils.errors import ConfigError
 
 BASE_URL = "postgresql+asyncpg://reader:hunter2pw@db.example.test:5432/postgres"
 

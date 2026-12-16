@@ -94,7 +94,7 @@ class Sleeps:
 
 def make_server(script=lambda sql, params: [], **settings_overrides):
     """An in-process MCPServer wired to a fake engine. Returns (server, engine). Test use only."""
-    from asset_accounting_mcp.db.client import ReadOnlyDatabase
+    from asset_accounting_mcp.services.client import ReadOnlyDatabase
     from asset_accounting_mcp.server import build_server
 
     settings = make_settings(**settings_overrides)

@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
-from ..errors import AppError
+from ..utils.errors import AppError
 
 T = TypeVar("T")
 logger = logging.getLogger("asset_accounting_mcp.db.retry")

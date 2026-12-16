@@ -4,7 +4,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
-from asset_accounting_mcp import logging_config as lc
+from asset_accounting_mcp.utils import logging_config as lc
 
 
 class TestRedact(unittest.TestCase):

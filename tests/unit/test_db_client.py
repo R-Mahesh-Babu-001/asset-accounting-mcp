@@ -3,8 +3,8 @@ import unittest
 
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from asset_accounting_mcp.db.client import ReadOnlyDatabase, classify
-from asset_accounting_mcp.errors import (
+from asset_accounting_mcp.services.client import ReadOnlyDatabase, classify
+from asset_accounting_mcp.utils.errors import (
     AppError,
     DatabaseAuthError,
     DatabaseBusy,

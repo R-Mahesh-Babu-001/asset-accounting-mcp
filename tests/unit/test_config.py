@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from asset_accounting_mcp import config
 from asset_accounting_mcp.config import Settings, load_env_file
-from asset_accounting_mcp.errors import ConfigError
+from asset_accounting_mcp.utils.errors import ConfigError
 
 URL = "postgresql+asyncpg://reader:Sup3rSecretPw@db.example.test:5432/postgres"
 
