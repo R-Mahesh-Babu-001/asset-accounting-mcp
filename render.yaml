@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: asset-accounting-mcp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MCP_AUTH_TOKEN
+        generateValue: true
+      - key: MCP_SERVER_NAME
+        value: asset-accounting-mcp
+      - key: DB_POOL_SIZE
+        value: "1"
+      - key: DB_MAX_OVERFLOW
+        value: "0"
+      - key: MAX_RESULTS
+        value: "100"

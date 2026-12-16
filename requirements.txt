@@ -1,0 +1,5 @@
+fastmcp>=4,<5
+sqlalchemy[asyncio]>=2.0
+asyncpg>=0.30
+python-dotenv>=1.0
+uvicorn>=0.30
