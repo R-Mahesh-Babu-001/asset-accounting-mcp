@@ -1,0 +1,12 @@
+"""MCP tools. Each module exposes ``register(server, repo, ...)``."""
+
+from __future__ import annotations
+
+from mcp.server import MCPServer
+
+from ..db.repository import AssetRepository
+from . import portfolio
+
+
+def register_all(server: MCPServer, repo: AssetRepository, *, max_results: int) -> None:
+    portfolio.register(server, repo, max_results=max_results)
