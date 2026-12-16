@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, rebuild-mcp]
+  pull_request:
+    branches: [main, rebuild-mcp]
+
+jobs:
+  lint-typecheck-test-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint (ruff)
+        run: uvx ruff check src/asset_accounting_mcp tests auth.py config.py server.py
+
+      - name: Type check (mypy)
+        run: uvx mypy src/asset_accounting_mcp
+
+      - name: Run unit and protocol tests
+        run: uv run python -m unittest discover -s tests -v
+
+      - name: Dependency vulnerability audit (pip-audit)
+        run: uvx pip-audit

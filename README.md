@@ -1,99 +1,141 @@
-# Asset Accounting Read-Only MCP
+# Asset Accounting Read-Only MCP Server
 
-A local FastMCP server for the Supabase table `public.asset_accounting_records`.
+A read-only Model Context Protocol (MCP) server for querying `public.asset_accounting_records` in PostgreSQL / Supabase.
 
-## Tools
+- **Primary (v2) entrypoint**: `python -m asset_accounting_mcp` (`stdio` transport, built on the official MCP Python SDK `mcp==2.3.0`, protocol `2026-07-28`).
+- **HTTP entrypoint**: `python server.py --transport http` (Streamable HTTP on `/mcp`, hardened with fail-closed Bearer/JWT auth, `Origin` validation, HTTPS enforcement, and per-IP rate limiting; used by `render.yaml`).
 
-- `get_asset_summary` — counts and total financial amounts.
-- `search_assets` — text search with optional lifecycle and cost-center filters.
-- `get_asset_record` — fetch one row by database-generated `id`.
-- `find_assets_by_fixed_asset` — exact lookup; may return more than one row.
-- `get_assets_by_status` — list Capitalized or Retired assets.
-- `get_assets_by_cost_center` — list assets for an exact cost center.
+---
 
-All database calls are parameterised `SELECT` statements. Results are capped at 100 rows per page. Monetary `numeric` values are returned as strings to preserve precision.
+## Setup
 
-## 1. Create a Python environment (Ubuntu)
+### 1. Install dependencies
+
+Using `uv` (recommended):
 
 ```bash
-cd ~/Downloads
-mkdir -p asset-accounting-mcp
-# Copy/extract this project into ~/Downloads/asset-accounting-mcp
-cd ~/Downloads/asset-accounting-mcp
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+uv sync
 ```
 
-## 2. Create the dedicated database role
+Or with `venv` + `pip`:
 
-1. Open Supabase Dashboard → your project → SQL Editor → New query.
-2. Open `supabase_readonly_role.sql`.
-3. Replace `REPLACE_WITH_A_LONG_RANDOM_PASSWORD` with a strong unique password.
-4. Run the SQL once as the database owner.
-5. Confirm the result has `can_select=true`, all write privileges `false`, and `visible_asset_rows=996`.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
 
-This role is not the `postgres`, `anon`, `authenticated`, or `service_role` role. Do not give the project owner password or service-role key to the MCP server.
+### 2. Provision the read-only PostgreSQL role
 
-## 3. Configure the connection
+1. Open Supabase Dashboard → SQL Editor → New query.
+2. Replace `REPLACE_WITH_A_LONG_RANDOM_PASSWORD` in [scripts/supabase_readonly_role.sql](scripts/supabase_readonly_role.sql) and run it once as `postgres`.
+3. Confirm `can_select=true`, all write privileges are `false`, and `visible_asset_rows=996`.
 
-1. In Supabase, click **Connect**.
-2. Select **Session pooler** (shared pooler, port 5432). It is IPv4-compatible and is a good local-development choice.
-3. Copy the host exactly from the dashboard. Do not guess the pooler host.
-4. For a custom role over the shared pooler, the username is `asset_mcp_reader.<PROJECT_REF>`.
-5. URL-encode reserved characters in the password.
-6. Copy `.env.example` to `.env`, then replace all placeholders in `DATABASE_URL`.
+### 3. Configure `.env`
 
 ```bash
 cp .env.example .env
-nano .env
+chmod 600 .env
 ```
 
-Never commit `.env` to Git or paste it into chat.
+Set `DATABASE_URL` to the `asset_mcp_reader.<PROJECT_REF>` Session Pooler connection string (`postgresql+asyncpg://...`). Never commit `.env`.
 
-## 4. Run the test
+Verify configuration without starting the server:
 
 ```bash
-python smoke_test.py
+.venv/bin/python -m asset_accounting_mcp --check-config
 ```
 
-It should list the six tools and return summary values. For the uploaded workbook, expected values are 996 total records, 909 Capitalized, 87 Retired, historical cost `1339456835.45`, salvage value `135120087.14`, and net book value `709797842.32`.
+---
 
-## 5. Start the MCP server
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | *(required)* | `postgresql+asyncpg://user:pass@host:port/db` connection URL. |
+| `MCP_SERVER_NAME` | `asset-accounting-mcp` | Reported MCP server name. |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. Logs go to `stderr` only, redacted. |
+| `MAX_RESULTS` | `100` | Maximum page size (`1`–`500`). |
+| `DB_SSL_MODE` | `require` | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`. |
+| `DB_POOL_SIZE` | `1` | SQLAlchemy pool size (`1`–`50`). |
+| `DB_MAX_OVERFLOW` | `0` | Pool overflow connections (`0`–`50`). |
+| `DB_MAX_CONCURRENCY` | `pool_size + max_overflow` | Client-side concurrency semaphore cap. |
+| `DB_CONNECT_TIMEOUT_S` | `8.0` | TCP/TLS connect timeout in seconds. |
+| `DB_POOL_TIMEOUT_S` | `10.0` | Pool/semaphore wait timeout in seconds. |
+| `DB_STATEMENT_TIMEOUT_MS` | `10000` | Per-transaction `SET LOCAL statement_timeout` in ms. |
+| `DB_TOTAL_TIMEOUT_S` | `25.0` | Overall per-call deadline in seconds. |
+| `DB_MAX_RETRIES` | `2` | Retries for transient read failures (`0`–`5`). |
+| `ASSET_MCP_ENV_FILE` | *(auto-discover)* | Path to `.env` file, or `""` to disable `.env` loading. |
+| `HOST` | `127.0.0.1` | HTTP bind address (`server.py` only). Set `0.0.0.0` on PaaS behind TLS. |
+| `PORT` | `8000` | HTTP port (`server.py` only). |
+| `MCP_AUTH_TOKEN` | *(required for HTTP)* | Static Bearer token (`>= 32` chars) for `server.py --transport http`. |
+| `MCP_AUTH_JWT_SECRET` / `MCP_AUTH_JWKS_URL` | `""` | Optional JWT verification (`MCP_AUTH_ISSUER` and `MCP_AUTH_AUDIENCE` required). |
+| `ALLOWED_ORIGINS` | `""` | Comma-separated allowed `Origin` headers for HTTP requests. |
+| `REQUIRE_HTTPS` | `false` on loopback, `true` otherwise | Reject non-HTTPS requests on `/mcp` and `/ready`. |
+| `RATE_LIMIT_RPM` | `120` | Per-client-IP requests per minute (`server.py` HTTP). |
+
+---
+
+## Tools (`asset_accounting_mcp`)
+
+All tools are read-only (`readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`), reject unknown arguments (`additionalProperties: false`), and return exact decimal strings for monetary columns (NBV is as of `2023-01-31`).
+
+| Tool | Purpose | Key Parameters |
+|---|---|---|
+| `assetacct_get_portfolio_summary` | Portfolio totals and breakdowns by status or cost center. | `group_by` (`none`\|`status`\|`cost_center`), `status`, `cost_center`, `sort_by`, `limit`, `offset` |
+| `assetacct_search_assets` | Paginated search, filtering, and top-N ranking. | `search_text`, `fixed_asset`, `material_number`, `status`, `cost_center`, `sort_by`, `sort_order`, `limit`, `offset`, `response_format` (`concise`\|`detailed`) |
+| `assetacct_get_asset` | Fetch all 21 columns of one asset by `id` or `excel_row`. | `id` or `excel_row` (mutually exclusive) |
+
+---
+
+## Client Configuration (Antigravity / MCP Desktop)
+
+Add the following to your MCP client configuration (e.g. `~/.gemini/antigravity/mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "asset-accounting": {
+      "command": "/home/rmahesh/Downloads/asset-accounting-mcp/.venv/bin/python",
+      "args": ["-m", "asset_accounting_mcp"],
+      "env": {
+        "ASSET_MCP_ENV_FILE": "/home/rmahesh/Downloads/asset-accounting-mcp/.env"
+      }
+    }
+  }
+}
+```
+
+---
+
+## Running Tests
 
 ```bash
-python server.py
+# Offline unit & stdio protocol tests
+.venv/bin/python -m unittest discover -s tests -v
+
+# Live Supabase integration tests (opt-in)
+RUN_INTEGRATION=1 .venv/bin/python -m unittest tests.integration.test_live_database -v
 ```
 
-The default transport is stdio. It may look like the terminal is waiting silently; that is normal because it is waiting for an MCP client. Stop it with Ctrl+C.
+---
 
-You can also start it with:
+## Troubleshooting
+
+- **`Invalid configuration` at startup**: Run `.venv/bin/python -m asset_accounting_mcp --check-config` to see all missing or malformed variables at once. Ensure `DATABASE_URL` uses `postgresql+asyncpg://` and special characters in the password are percent-encoded.
+- **`The database did not respond`**: Check network access to Supabase, verify the project is not paused, and confirm `DB_SSL_MODE` matches your environment.
+- **`Refusing to start HTTP MCP server without authentication`**: HTTP mode (`server.py --transport http`) fails closed unless `MCP_AUTH_TOKEN` (`>= 32` chars) or JWT settings are provided.
+- **`403 Forbidden origin` / `HTTPS is required` over HTTP**: Set `ALLOWED_ORIGINS` for browser origins, or set `REQUIRE_HTTPS=false` for local non-TLS testing.
+
+---
+
+## Rollback
+
+To roll back to the pre-rebuild state using the `before-rebuild` tag:
 
 ```bash
-fastmcp run server.py
+git checkout -b rollback/before-rebuild before-rebuild
+pip install -r requirements.txt
 ```
 
-## Security model
-
-- Dedicated PostgreSQL login role with `SELECT` only on one table.
-- RLS policy targets only `asset_mcp_reader`.
-- Each tool uses a fixed SQL statement and parameterised values; there is no arbitrary-SQL tool.
-- Each query runs in a read-only transaction with a 10-second statement timeout.
-- FastMCP tools are marked with `readOnlyHint`; this is advisory metadata, not the security boundary.
-- No Supabase service-role key or `postgres` credentials are used by the MCP process.
-
-Start locally over stdio first. Do not expose an unauthenticated HTTP MCP endpoint publicly.
-
-## 6. Connect it to Antigravity CLI / IDE (local stdio)
-
-After `python smoke_test.py` succeeds, register the server with Antigravity. From inside this project folder, run:
-
-```bash
-agy mcp add asset-accounting "$(pwd)/.venv/bin/python" "$(pwd)/server.py"
-agy mcp list
-```
-
-In Antigravity CLI, open the MCP panel with `/mcp` and check that `asset-accounting` is connected and that the six tools are listed. In Antigravity IDE, open the Agent panel menu → MCP Servers → Manage MCP Servers, then inspect/refresh the configuration.
-
-Antigravity's global config is `~/.gemini/config/mcp_config.json`; a workspace config can be placed at `<workspace>/.agents/mcp_config.json`. The local server entry has `command`, `args`, and optionally `cwd`. No database password needs to be put in that JSON because `server.py` reads the project's `.env` file.
+See [SECURITY.md](SECURITY.md) for the full security architecture and [CHANGELOG.md](CHANGELOG.md) for v1 → v2 migration details.

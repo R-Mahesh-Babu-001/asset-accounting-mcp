@@ -1,15 +1,30 @@
--- Run ONCE in Supabase SQL Editor as the project database owner (postgres).
+-- Run ONCE (or re-run safely; idempotent) in Supabase SQL Editor as the project database owner (postgres).
 -- Replace the password placeholder with a strong, unique password first.
--- This creates a dedicated login that can SELECT from only this asset table.
+-- This creates/updates a dedicated login that can SELECT from only this asset table.
 
-CREATE ROLE asset_mcp_reader
-WITH LOGIN
-PASSWORD 'REPLACE_WITH_A_LONG_RANDOM_PASSWORD'
-NOSUPERUSER
-NOCREATEDB
-NOCREATEROLE
-NOINHERIT
-NOREPLICATION;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'asset_mcp_reader') THEN
+        CREATE ROLE asset_mcp_reader
+        WITH LOGIN
+        PASSWORD 'REPLACE_WITH_A_LONG_RANDOM_PASSWORD'
+        NOSUPERUSER
+        NOCREATEDB
+        NOCREATEROLE
+        NOINHERIT
+        NOREPLICATION;
+    ELSE
+        ALTER ROLE asset_mcp_reader
+        WITH LOGIN
+        PASSWORD 'REPLACE_WITH_A_LONG_RANDOM_PASSWORD'
+        NOSUPERUSER
+        NOCREATEDB
+        NOCREATEROLE
+        NOINHERIT
+        NOREPLICATION;
+    END IF;
+END
+$$;
 
 GRANT CONNECT ON DATABASE postgres TO asset_mcp_reader;
 GRANT USAGE ON SCHEMA public TO asset_mcp_reader;
@@ -29,9 +44,10 @@ FOR SELECT
 TO asset_mcp_reader
 USING (true);
 
--- Extra guard for transactions started by this role. Table grants remain the
+-- Extra guards for sessions started by this role. Table grants remain the
 -- primary enforcement: the role has no INSERT/UPDATE/DELETE/TRUNCATE grants.
 ALTER ROLE asset_mcp_reader SET default_transaction_read_only = on;
+ALTER ROLE asset_mcp_reader SET statement_timeout = '10000';
 
 -- Verify effective table privileges. Expected: SELECT=true; all write privileges=false.
 SELECT
