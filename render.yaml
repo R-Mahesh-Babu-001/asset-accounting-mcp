@@ -3,7 +3,7 @@ services:
     name: asset-accounting-mcp
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install --require-hashes -r requirements.txt
     startCommand: python server.py --transport http
     healthCheckPath: /health
     envVars:
