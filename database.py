@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from typing import Any
 
 from sqlalchemy import text
@@ -32,7 +33,13 @@ def _build_connect_args(settings: Settings) -> dict[str, Any]:
         "statement_cache_size": 0,
     }
     if settings.db_ssl_mode != "disable":
-        connect_args["ssl"] = settings.db_ssl_mode
+        if settings.db_ssl_ca_file and settings.db_ssl_mode in ("verify-ca", "verify-full"):
+            ssl_ctx = ssl.create_default_context(cafile=settings.db_ssl_ca_file)
+            ssl_ctx.check_hostname = settings.db_ssl_mode == "verify-full"
+            ssl_ctx.verify_mode = ssl.CERT_REQUIRED
+            connect_args["ssl"] = ssl_ctx
+        else:
+            connect_args["ssl"] = settings.db_ssl_mode
     return connect_args
 
 

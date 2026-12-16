@@ -67,6 +67,7 @@ class Settings:
     mcp_auth_jwks_url: str = ""
     mcp_auth_issuer: str = ""
     mcp_auth_audience: str = ""
+    db_ssl_ca_file: str | None = None
 
     @classmethod
     def from_env(cls, *, load_env_file: bool = True) -> Settings:
@@ -91,6 +92,11 @@ class Settings:
         raw_origins = os.getenv("ALLOWED_ORIGINS", "")
         allowed_origins = tuple(o.strip() for o in raw_origins.split(",") if o.strip())
 
+        db_ssl_mode = os.getenv("DB_SSL_MODE", "require").strip().lower() or "require"
+        db_ssl_ca_file = os.getenv("DB_SSL_CA_FILE", "").strip() or None
+        if db_ssl_ca_file and not os.path.isfile(db_ssl_ca_file):
+            raise ValueError(f"DB_SSL_CA_FILE not found: {db_ssl_ca_file}")
+
         return cls(
             database_url=os.getenv("DATABASE_URL", "").strip(),
             mcp_server_name=os.getenv("MCP_SERVER_NAME", "asset-accounting-mcp").strip() or "asset-accounting-mcp",
@@ -101,7 +107,8 @@ class Settings:
             db_pool_size=_parse_int("DB_POOL_SIZE", 1, minimum=1, maximum=50),
             db_max_overflow=_parse_int("DB_MAX_OVERFLOW", 0, minimum=0, maximum=50),
             db_statement_timeout_ms=_parse_int("DB_STATEMENT_TIMEOUT_MS", 10000, minimum=500, maximum=60000),
-            db_ssl_mode=os.getenv("DB_SSL_MODE", "require").strip().lower() or "require",
+            db_ssl_mode=db_ssl_mode,
+            db_ssl_ca_file=db_ssl_ca_file,
             max_results=_parse_int("MAX_RESULTS", 100, minimum=1, maximum=500),
             log_level=log_level,
             allowed_origins=allowed_origins,

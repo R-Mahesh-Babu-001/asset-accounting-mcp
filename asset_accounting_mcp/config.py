@@ -33,18 +33,19 @@ class Settings:
     max_results: int
     # database: connection and pool
     db_ssl_mode: str
-    db_pool_size: int
-    db_max_overflow: int
-    db_max_concurrency: int
+    db_ssl_ca_file: str | None = None
+    db_pool_size: int = 1
+    db_max_overflow: int = 0
+    db_max_concurrency: int = 1
     # database: time limits (seconds unless the name says ms)
-    db_connect_timeout_s: float
-    db_pool_timeout_s: float
-    db_statement_timeout_ms: int
-    db_total_timeout_s: float
+    db_connect_timeout_s: float = 8.0
+    db_pool_timeout_s: float = 10.0
+    db_statement_timeout_ms: int = 10_000
+    db_total_timeout_s: float = 25.0
     # database: retries (idempotent reads only)
-    db_max_retries: int
-    db_retry_base_delay_ms: int
-    db_retry_max_delay_ms: int
+    db_max_retries: int = 2
+    db_retry_base_delay_ms: int = 200
+    db_retry_max_delay_ms: int = 2_000
 
     @property
     def db_password(self) -> str | None:
@@ -72,6 +73,7 @@ class Settings:
         max_results = r.integer("MAX_RESULTS", 100, 1, 500)
 
         ssl_mode = r.choice("DB_SSL_MODE", "require", SSL_MODES)
+        ssl_ca_file = r.existing_file("DB_SSL_CA_FILE")
         pool_size = r.integer("DB_POOL_SIZE", 1, 1, 50)
         max_overflow = r.integer("DB_MAX_OVERFLOW", 0, 0, 50)
         max_concurrency = r.integer("DB_MAX_CONCURRENCY", pool_size + max_overflow, 1, 100)
@@ -110,6 +112,7 @@ class Settings:
             log_level=log_level,
             max_results=max_results,
             db_ssl_mode=ssl_mode,
+            db_ssl_ca_file=ssl_ca_file,
             db_pool_size=pool_size,
             db_max_overflow=max_overflow,
             db_max_concurrency=max_concurrency,
@@ -198,6 +201,15 @@ class _Reader:
             self.problems.append(f"{name}: must be between {minimum:g} and {maximum:g}; got {value:g}")
             return default
         return value
+
+    def existing_file(self, name: str) -> str | None:
+        raw = self._raw(name)
+        if raw is None:
+            return None
+        if not os.path.isfile(raw):
+            self.problems.append(f"{name}: file not found: {raw}")
+            return None
+        return raw
 
     def database_url(self, name: str) -> str:
         """Validate the shape of the URL without ever echoing it (it contains a password)."""
