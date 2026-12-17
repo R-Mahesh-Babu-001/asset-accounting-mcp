@@ -9,9 +9,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ..schemas.models import NBV_AS_OF, AssetLookup
 from ..services.repository import AssetRepository
 from ..utils.errors import AppError
-from ..schemas.models import NBV_AS_OF, AssetLookup
 from .common import MAX_BIGINT, MAX_INT4, READ_ONLY, forbid_unknown_arguments
 
 NAME = "assetacct_get_asset"
@@ -37,7 +37,7 @@ def register(server: MCPServer, repo: AssetRepository) -> None:
         structured_output=True,
     )
     async def get_asset(
-        id: Annotated[  # noqa: A002 - the public parameter name is part of the tool contract
+        id: Annotated[
             int | None,
             Field(ge=1, le=MAX_BIGINT, description="Database id of the asset (the `id` field in search results). Omit if you pass excel_row."),
         ] = None,

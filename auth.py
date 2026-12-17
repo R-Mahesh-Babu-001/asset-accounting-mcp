@@ -14,7 +14,7 @@ import json
 import secrets
 import time
 from collections import OrderedDict, deque
-from typing import Iterable
+from collections.abc import Iterable
 from urllib.parse import urlparse
 
 import jwt

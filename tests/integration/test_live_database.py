@@ -13,8 +13,7 @@ from decimal import Decimal
 from asset_accounting_mcp.config import Settings, load_env_file
 from asset_accounting_mcp.services.client import ReadOnlyDatabase
 from asset_accounting_mcp.services.guard import run_select
-from asset_accounting_mcp.services.repository import DETAILED_COLUMNS
-from asset_accounting_mcp.services.repository import AssetRepository
+from asset_accounting_mcp.services.repository import DETAILED_COLUMNS, AssetRepository
 from asset_accounting_mcp.utils.errors import DatabaseQueryError, DatabaseTimeout
 
 EXPECTED = {"asset_count": 996, "capitalized_count": 909, "retired_count": 87,
@@ -33,7 +32,7 @@ class TestLive(unittest.IsolatedAsyncioTestCase):
         await self.db.aclose()
 
     async def summary(self, **kw):
-        base = dict(group_by="none", status=None, cost_center=None, sort_by="cost_center", limit=100, offset=0)
+        base = {"group_by": "none", "status": None, "cost_center": None, "sort_by": "cost_center", "limit": 100, "offset": 0}
         return await self.repo.portfolio_summary(**{**base, **kw})
 
     async def test_overall_totals_match_the_known_figures(self):
@@ -110,8 +109,8 @@ class TestLive(unittest.IsolatedAsyncioTestCase):
     # ---- search_assets ---------------------------------------------------------------------------------
 
     async def search(self, **kw):
-        base = dict(search_text=None, fixed_asset=None, material_number=None, status=None, cost_center=None,
-                    sort_by="source_row", sort_order=None, limit=20, offset=0, response_format="concise")
+        base = {"search_text": None, "fixed_asset": None, "material_number": None, "status": None, "cost_center": None,
+                    "sort_by": "source_row", "sort_order": None, "limit": 20, "offset": 0, "response_format": "concise"}
         return await self.repo.search_assets(**{**base, **kw})
 
     async def test_search_top5_by_nbv_equals_direct_sql(self):

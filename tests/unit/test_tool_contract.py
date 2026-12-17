@@ -15,8 +15,7 @@ UNBOUNDED_OK = {"boolean"}
 
 def leaves(schema):
     """Yield the concrete (non-anyOf) sub-schemas of a property schema."""
-    for branch in schema.get("anyOf", [schema]):
-        yield branch
+    yield from schema.get("anyOf", [schema])
 
 
 class ToolContract(unittest.IsolatedAsyncioTestCase):

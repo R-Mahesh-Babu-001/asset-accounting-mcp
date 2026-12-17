@@ -12,13 +12,13 @@ from asset_accounting_mcp.services.repository import (
     AssetRepository,
     build_search_query,
 )
-from asset_accounting_mcp.utils.serialization import escape_like
 from asset_accounting_mcp.tools import search
+from asset_accounting_mcp.utils.serialization import escape_like
 from tests.unit.helpers import FakeEngine, make_server, make_settings
 
 INJECTION = "x'; DROP TABLE public.asset_accounting_records; --"
-ARGS = dict(search_text=None, fixed_asset=None, material_number=None, status=None, cost_center=None,
-            sort_by="source_row", sort_order=None, limit=20, offset=0, response_format="concise")
+ARGS = {"search_text": None, "fixed_asset": None, "material_number": None, "status": None, "cost_center": None,
+            "sort_by": "source_row", "sort_order": None, "limit": 20, "offset": 0, "response_format": "concise"}
 
 
 BUILD_ARGS = {k: v for k, v in ARGS.items() if k not in ("limit", "offset")}
@@ -39,7 +39,7 @@ def full_row(n=1, **over):
 
 def selected_columns(sql):
     """Column names in the inner SELECT list, like a real database would return."""
-    m = re.search(r"FROM \(SELECT (.*?) FROM public\.", sql, re.S)
+    m = re.search(r"FROM \(SELECT (.*?) FROM public\.", sql, re.DOTALL)
     return {c.strip() for c in m.group(1).split(",")} if m else None
 
 

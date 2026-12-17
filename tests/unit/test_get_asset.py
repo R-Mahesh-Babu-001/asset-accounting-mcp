@@ -6,8 +6,8 @@ from mcp import Client
 
 from asset_accounting_mcp.services.client import ReadOnlyDatabase
 from asset_accounting_mcp.services.repository import DETAILED_COLUMNS, AssetRepository
-from asset_accounting_mcp.utils.errors import InvalidRequest
 from asset_accounting_mcp.tools import get_asset
+from asset_accounting_mcp.utils.errors import InvalidRequest
 from tests.unit.helpers import FakeEngine, make_server, make_settings
 from tests.unit.test_search_assets import full_row
 
@@ -59,7 +59,7 @@ class TestGetAssetRepository(unittest.IsolatedAsyncioTestCase):
         repo, engine = make_repo(full_row(5))
         await repo.get_asset(id=5, excel_row=None)
         sql = statements(engine)[0][0]
-        listed = re.search(r"SELECT (.*?) FROM", sql, re.S).group(1)
+        listed = re.search(r"SELECT (.*?) FROM", sql, re.DOTALL).group(1)
         self.assertEqual([c.strip() for c in listed.split(",")], list(DETAILED_COLUMNS))
 
     async def test_not_found_is_a_normal_result_with_a_recovery_hint(self):

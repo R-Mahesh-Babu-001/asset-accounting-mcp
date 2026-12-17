@@ -56,8 +56,8 @@ class TestPortfolioSummary(unittest.IsolatedAsyncioTestCase):
         def script(sql, params):
             if "capitalized_count" in sql:
                 return [TOTALS]
-            return [{"key": "CC-1", "asset_count": 600, "historical_cost": Decimal("10.50"), "salvage_value": Decimal("1"),
-                     "net_book_value": Decimal("5"), "_total": 3},
+            return [{"key": "CC-1", "asset_count": 600, "historical_cost": Decimal("10.50"), "salvage_value": Decimal(1),
+                     "net_book_value": Decimal(5), "_total": 3},
                     {"key": None, "asset_count": 5, "historical_cost": None, "salvage_value": None,
                      "net_book_value": None, "_total": 3}]
         repo, engine = make_repo(script)
